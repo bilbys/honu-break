@@ -2,9 +2,11 @@
 
 A third-person surfing game in the browser. Pick a sea creature, a board and something to wear, then ride waves that each break their own way.
 
-- **Six riders:** sea turtle, dolphin, hammerhead, monk seal, octopus and crab, with colors and accessories
-- **Six boards** that ride differently, in six designs
+- **Ten riders:** sea turtle, dolphin, hammerhead, monk seal, octopus, crab, humpback, manta ray, porcupinefish and jellyfish
+- **Make them yours:** eight colors each, a mix-your-own picker, finishes, and accessories you can recolor
+- **Ten boards** that ride differently, in sixteen designs
 - **Five kinds of wave**, from mellow rollers to reef barrels you can ride inside
+- **Coins, XP and quests:** every run pays out. Spend coins in the shop on boards, accessories, finishes and designs. Levels are just for show
 
 **Play:** download `honu-break.html` from the [latest release](https://github.com/bilbys/honu-break/releases) and open it in Chrome, Safari, Edge or Firefox. It is one file and works offline.
 
@@ -17,9 +19,13 @@ A third-person surfing game in the browser. Pick a sea creature, a board and som
 | Esc | Back to the rider screen |
 | F | Show frame rate and render resolution |
 
+On a touch screen, buttons for carving, stalling and flipping appear while you surf.
+
 Drop down the face for speed and carve back up to keep it. Stay ahead of the whitewater: it drains your balance.
 
-The game lowers its resolution automatically if the computer can't keep up.
+**Graphics:** Settings has a slider from Battery saver to Ultra. The game also lowers its resolution by itself if the device can't keep up.
+
+Progress is saved in the browser, on the device you play on.
 
 ## Development
 
