@@ -6,7 +6,7 @@ A third-person surfing game in the browser. Pick a sea creature, a board and som
 - **Make them yours:** eight colors each, a mix-your-own picker, finishes, and accessories you can recolor
 - **Ten boards** that ride differently, in sixteen designs
 - **Eight kinds of wave**, from mellow rollers to huge square barrels you can ride inside. No two are the same size
-- **Free-form tricks:** front flips, backflips and barrel rolls, mixed together, for as many turns as you have air
+- **Tricks by hand:** front flips, backflips and barrel rolls, mixed together. Nothing levels you out, so land with the bottom of the board down or you crash
 - **Reef Rumble:** a first, basic version of a roguelike mode. Fight off sets of urchins, barracudas and squid, and pick an upgrade or a new weapon after each one
 - **Music and sound:** four surfing tunes, plus one each for the menu and Reef Rumble. All of it is made in code, with no audio files
 - **Coins, XP and quests:** every run pays out. Spend coins in the shop on boards, accessories, finishes and designs. Levels are just for show
@@ -17,7 +17,7 @@ A third-person surfing game in the browser. Pick a sea creature, a board and som
 | --- | --- |
 | A / D or left / right | Carve, or turn all the way around. In the air: barrel rolls |
 | W / S or up / down | In the air: front flip, backflip. They do nothing on the water |
-| Space | Pop into a backflip, or into whichever way you are pressing. Hold to keep spinning. Best timed at the lip |
+| Space | Jump, best timed at the lip. Hold to backflip |
 | Enter | Paddle out |
 | Esc | Back to the rider screen |
 | M | Sound on or off |
@@ -25,7 +25,7 @@ A third-person surfing game in the browser. Pick a sea creature, a board and som
 
 On a touch screen, buttons appear while you play.
 
-Drop down the face for speed and carve back up to keep it. Stay ahead of the whitewater: it drains your balance.
+Drop down the face for speed and carve back up to keep it. To get barreled, be on the face when the lip throws over you: riding into the falling lip or the broken part of the wave is an instant wipeout.
 
 **Graphics:** Settings has a slider from Battery saver to Ultra. The game also lowers its resolution by itself if the device can't keep up.
 
