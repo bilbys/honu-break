@@ -9,7 +9,10 @@ A third-person surfing game in the browser. Pick a sea creature, a board and som
 - **Tricks by hand:** front flips, backflips and barrel rolls, mixed together. Nothing levels you out, so land with the bottom of the board down or you crash
 - **Reef Rumble:** a first, basic version of a roguelike mode. Fight off sets of urchins, barracudas and squid, and pick an upgrade or a new weapon after each one
 - **Music and sound:** four surfing tunes, plus one each for the menu and Reef Rumble. All of it is made in code, with no audio files
-- **Coins, XP and quests:** every run pays out. Spend coins in the shop on boards, accessories, finishes and designs. Levels are just for show
+- **Coins in the barrel:** coins only float inside barrels, and you keep what you catch. Spend them in the shop on boards, accessories, finishes, designs and longer-lasting power-ups
+- **Six power-ups:** speed, a bubble shield, a coin magnet, bigger air, double points and full balance
+- **Mines and animals:** classic, chained and drifting mines, plus sharks, barracudas, jellyfish and a squid that each attack in their own way
+- **XP and quests:** your score turns into XP, and quests pay extra. Levels are just for show
 
 **Play:** download `honu-break.html` from the [latest release](https://github.com/bilbys/honu-break/releases) and open it in Chrome, Safari, Edge or Firefox. It is one file and works offline.
 

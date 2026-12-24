@@ -19,7 +19,7 @@
   #loading { position: fixed; inset: 0; z-index: 9; display: grid; place-content: center; background: var(--hibiscus); color: var(--paper); font-size: 32px; }
 
   #menu { position: fixed; inset: 0; pointer-events: none; }
-  body:not([data-state=menu]) #menu, body:not([data-state=over]) #over, body[data-state=menu] :is(#hud, #wave, #toast, #tube) { display: none; }
+  body:not([data-state=menu]) #menu, body:not([data-state=over]) #over, body[data-state=menu] :is(#hud, #wave, #toast, #tube, #ink) { display: none; }
   .side, #menu :is(button, input) { pointer-events: auto; }
   #cut { position: absolute; inset: 0; width: 100%; height: 100%; }
   .shade { fill: rgb(50 0 25 / .17); }
@@ -91,6 +91,16 @@
   .meter i { width: 120px; height: 12px; background: #0a4f57; overflow: hidden; }
   .meter b { display: block; height: 100%; background: var(--sun); transform-origin: left; }
   .meter.low { background: var(--hibiscus); }
+  .purse-tag { display: flex; align-items: center; gap: 7px; font-size: 22px; padding: 3px 14px 4px 10px; }
+  #run-coins { font-family: 'Lilita One', 'Arial Rounded MT Bold', sans-serif; font-weight: 400; }
+  #powers { display: flex; gap: 8px; margin: 0; padding: 0; list-style: none; }
+  #powers li { width: 54px; animation: pop-in .25s; }
+  #powers canvas { display: block; width: 100%; }
+  #powers i { display: block; height: 6px; margin: 2px 6px 0; background: var(--sun); transform-origin: left; box-shadow: 0 0 0 2px var(--ink); }
+  @media (max-width: 600px) { #powers { flex-direction: column; gap: 5px; } #powers li { width: 42px; } }
+  @keyframes pop-in { from { transform: scale(.3); } 70% { transform: scale(1.15); } }
+  .badge-pick canvas { width: 62px; }
+  #ink { position: fixed; inset: 0; pointer-events: none; opacity: 0; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 560' preserveAspectRatio='none'%3E%3Cpath fill='%231a0b2e' d='M330 154Q302 170 323 184Q343 199 316 201Q289 203 298 225Q307 247 290 249Q272 250 260 265Q248 281 233 260Q219 239 201 250Q183 260 183 239Q183 217 159 220Q135 223 134 209Q132 195 116 183Q100 170 124 160Q148 149 141 132Q133 116 151 112Q169 109 172 87Q176 66 197 82Q218 97 233 80Q248 63 257 81Q267 99 285 98Q303 97 299 115Q295 134 326 136Q358 137 330 154ZM316 63a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M337 92a14 14 0 1 0 27 0a14 14 0 1 0 -27 0M302 54a10 10 0 1 0 20 0a10 10 0 1 0 -20 0M109 89a8 8 0 1 0 15 0a8 8 0 1 0 -15 0M847 137Q831 150 837 161Q844 171 828 176Q813 180 817 195Q821 211 805 208Q789 205 781 218Q773 231 762 222Q750 212 735 219Q720 226 718 210Q717 194 699 194Q682 193 687 180Q692 167 679 159Q666 150 676 141Q686 131 686 120Q686 108 704 110Q722 112 720 90Q717 68 734 80Q750 92 762 81Q773 69 780 85Q786 100 802 96Q817 93 822 103Q827 112 846 118Q864 123 847 137ZM742 24a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M719 273a10 10 0 1 0 21 0a10 10 0 1 0 -21 0M644 217a9 9 0 1 0 19 0a9 9 0 1 0 -19 0M799 50a6 6 0 1 0 13 0a6 6 0 1 0 -13 0M677 420Q667 430 680 441Q694 451 681 457Q667 462 665 472Q662 482 647 477Q632 471 628 492Q624 512 613 496Q602 480 589 487Q576 494 570 485Q564 476 552 473Q540 469 551 456Q562 442 544 436Q527 430 539 423Q552 415 547 404Q543 392 557 392Q571 391 570 371Q568 351 585 365Q602 380 613 364Q624 348 631 361Q639 375 654 373Q668 371 664 387Q659 403 673 407Q687 410 677 420ZM512 477a10 10 0 1 0 20 0a10 10 0 1 0 -20 0M656 338a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M601 529a6 6 0 1 0 12 0a6 6 0 1 0 -12 0M618 543a6 6 0 1 0 11 0a6 6 0 1 0 -11 0M165 424Q160 430 168 437Q176 444 167 448Q158 451 159 461Q161 471 150 469Q139 466 134 474Q129 482 122 472Q115 462 106 467Q98 472 93 467Q88 462 77 461Q67 460 74 450Q81 440 70 435Q58 430 67 424Q76 419 74 411Q71 403 81 402Q91 401 94 394Q97 387 105 387Q113 387 120 386Q127 386 134 388Q141 390 150 390Q159 391 156 401Q153 411 162 414Q170 417 165 424ZM185 416a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M149 490a5 5 0 1 0 11 0a5 5 0 1 0 -11 0M114 356a4 4 0 1 0 8 0a4 4 0 1 0 -8 0M191 432a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M945 392Q939 400 950 409Q961 418 950 423Q938 427 937 436Q936 446 923 443Q911 439 905 451Q900 462 891 453Q883 444 871 451Q859 458 859 445Q858 432 848 430Q839 429 843 420Q848 411 834 405Q821 400 829 393Q837 387 837 378Q837 370 847 369Q857 367 859 356Q861 345 872 353Q883 360 892 348Q901 336 904 350Q908 365 921 360Q934 356 933 366Q932 376 942 380Q952 384 945 392ZM797 408a4 4 0 1 0 8 0a4 4 0 1 0 -8 0M945 455a8 8 0 1 0 16 0a8 8 0 1 0 -16 0M803 394a8 8 0 1 0 15 0a8 8 0 1 0 -15 0M894 328a8 8 0 1 0 16 0a8 8 0 1 0 -16 0M509 84Q499 90 508 96Q518 102 508 104Q499 106 498 112Q498 118 491 117Q484 116 480 121Q476 126 471 122Q466 117 458 122Q451 127 448 121Q445 115 441 112Q436 109 438 103Q440 98 432 94Q424 90 431 86Q437 82 436 76Q435 71 442 69Q448 68 450 62Q452 55 458 56Q464 56 471 53Q477 49 481 56Q485 62 492 62Q499 61 499 67Q500 73 509 75Q518 78 509 84ZM445 145a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M427 55a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M472 38a5 5 0 1 0 9 0a5 5 0 1 0 -9 0M500 126a3 3 0 1 0 6 0a3 3 0 1 0 -6 0'/%3E%3C/svg%3E") center / 100% 100%; }
   #stats { color: var(--paper); text-shadow: 0 1px 3px #000a; }
   #wave { position: fixed; top: 18px; left: 50%; font-size: 24px; transform: translate(-50%, -90px); transition: transform .35s cubic-bezier(.2, 1.3, .5, 1); }
   #wave.show { transform: translate(-50%, 0); }
@@ -307,7 +317,7 @@
   /* Reef Rumble */
   #rumble { font-size: clamp(17px, calc(3 * var(--vh)), 25px); background: var(--papaya); }
   #rumble-hud, #rumble-help, #picker, #threat { display: none; }
-  body[data-mode=rogue] #hud > :is(.tag, .meter), body[data-state=menu] :is(#picker, #threat, #rumble-hud) { display: none; }
+  body[data-mode=rogue] #hud > :is(.tag, .meter, #powers), body[data-mode=rogue] :is(#over-coins, #over-pay .coin), body[data-state=menu] :is(#picker, #threat, #rumble-hud) { display: none; }
   body[data-mode=rogue]:not([data-state=menu]) #rumble-hud { position: fixed; top: max(18px, env(safe-area-inset-top)); left: max(18px, env(safe-area-inset-left)); display: grid; gap: 8px; justify-items: start; pointer-events: none; }
   body[data-mode=rogue] #hud { top: 150px; }
   #rumble-set { font: 400 26px/1.1 'Lilita One', 'Arial Rounded MT Bold', sans-serif; margin-right: 12px; }
@@ -353,10 +363,13 @@
 <div id="hud">
   <p class="tag"><b id="distance"></b><span id="score"></span></p>
   <p class="meter"><span>Balance</span><i><b id="balance"></b></i></p>
+  <p class="tag purse-tag"><i class="coin"></i><b id="run-coins">0</b></p>
+  <ul id="powers"></ul>
   <p id="stats"></p>
 </div>
 <p id="wave" class="tag"></p>
 <div id="barrel"></div>
+<div id="ink"></div>
 <p id="tube"></p>
 <p id="toast" role="status"></p>
 <div id="rumble-hud">
@@ -405,6 +418,7 @@
 
     <section class="side left" data-on="shop" aria-label="Shop: boards and finishes">
       <h2>Boards</h2><div id="shop-boards" class="rack four"></div>
+      <h2>Better power-ups</h2><div id="shop-powers" class="stickers small"></div>
       <h2>Finishes</h2><div id="shop-finishes" class="row"></div>
     </section>
     <section class="side right" data-on="shop" aria-label="Shop: accessories and art">
@@ -500,7 +514,7 @@ import * as THREE from 'three';
 // ---------- 1. Config ----------
 const CFG = {
   waterRadius: 900, waterHorizon: 2600,
-  obstacleCount: 14, hitRadius: 1.4, hitHeight: 1.6,
+  hitRadius: 1.5, hitHeight: 1.6, // mines
 };
 
 const gfx = { tier: -1 }; // current graphics setting, filled in by setGraphics()
@@ -565,7 +579,7 @@ addEventListener('resize', resize);
 resize();
 
 // ---------- 3. Waves, sky and water ----------
-// Single source of truth: the water shader, surfer and obstacles all use this table.
+// Single source of truth: the water shader, surfer and everything afloat use this table.
 // angle 0 = rolling straight toward the surfer. Speeds follow deep-water physics.
 const WAVES = [
   { amp: 0.5,  length: 70,  angle: 0.10 },
@@ -2823,8 +2837,11 @@ const QUESTS = [
   { id: 'tube', stat: 'barrel', goals: [6, 20, 50, 100], text: (n) => `Spend ${n} seconds in barrels` },
   { id: 'deep', stat: 'longest', best: true, goals: [2, 4, 7, 10], text: (n) => `Stay in one barrel for ${n} seconds` },
   { id: 'waves', stat: 'waves', goals: [5, 15, 40, 80], text: (n) => `Ride ${n} waves` },
-  { id: 'air', stat: 'air', best: true, goals: [1, 1.2, 1.4], text: (n) => `Get ${n} ${n === 1 ? 'second' : 'seconds'} of air` },
-  { id: 'speed', stat: 'top', best: true, goals: [20, 22, 24, 26], text: (n) => `Reach ${n} m/s` },
+  { id: 'air', stat: 'air', best: true, goals: [1, 1.4, 1.8, 2.2], text: (n) => `Get ${n} ${n === 1 ? 'second' : 'seconds'} of air` },
+  { id: 'speed', stat: 'top', best: true, goals: [22, 25, 28, 31], text: (n) => `Reach ${n} m/s` },
+  { id: 'coins', stat: 'coins', goals: [25, 80, 200, 500], text: (n) => `Collect ${n} coins in barrels` },
+  { id: 'powers', stat: 'powers', goals: [3, 10, 25, 50], text: (n) => `Grab ${n} power-ups` },
+  { id: 'dodged', stat: 'dodged', goals: [2, 8, 20, 40], text: (n) => `Get away from ${n} sea animals` },
   { id: 'runs', stat: 'runs', goals: [3, 10, 25, 50], text: (n) => `Paddle out ${n} times` },
 ];
 // Saved data can be old or damaged: keep only what makes sense.
@@ -2838,7 +2855,7 @@ save.quests = save.quests.filter((q, i, all) => QUESTS.some((d) => d.id === q?.i
   && all.findIndex((other) => other?.id === q.id) === i).slice(0, 3);
 function questInfo(q) {
   const def = QUESTS.find((d) => d.id === q.id), tier = Math.min(save.done[q.id] ?? 0, def.goals.length - 1), goal = def.goals[tier];
-  return { def, goal, coins: 40 + 30 * tier, xp: 60 + 40 * tier, text: def.text(goal.toLocaleString()) };
+  return { def, goal, xp: 60 + 40 * tier, text: def.text(goal.toLocaleString()) };
 }
 function dealQuests() {
   while (save.quests.length < 3) {
@@ -2848,15 +2865,14 @@ function dealQuests() {
 }
 dealQuests();
 
-// Pays out a finished run: coins and XP from the score, plus any quests it completed.
+// Pays out a finished run: XP from the score and from quests. Coins are only ever picked up, in barrels.
 function bankRun(total, run) {
-  const before = levelOf(save.xp).level, pay = { coins: Math.floor(total / 10), xp: Math.floor(total / 5), quests: [] };
+  const before = levelOf(save.xp).level, pay = { coins: run.coins ?? 0, xp: Math.floor(total / 5), quests: [] };
   for (const q of save.quests) {
-    const { def, goal, coins, xp, text } = questInfo(q);
-    q.progress = def.best ? Math.max(q.progress, run[def.stat]) : q.progress + run[def.stat];
+    const { def, goal, xp, text } = questInfo(q), did = run[def.stat] ?? 0;
+    q.progress = def.best ? Math.max(q.progress, did) : q.progress + did;
     if (q.progress < goal) continue;
-    pay.quests.push({ id: q.id, text, coins });
-    pay.coins += coins;
+    pay.quests.push({ id: q.id, text, xp });
     pay.xp += xp;
   }
   for (const { id } of pay.quests) save.done[id] = (save.done[id] ?? 0) + 1;
@@ -2990,7 +3006,7 @@ function stepPlayer(dt, t) {
     let ax = -PHYS.slope * gx * steep, az = -PHYS.slope * gz * steep;
     const wx = SWELL.nx * power, wz = SWELL.nz * power;
     const rx = p.vx - wx, rz = p.vz - wz, along = rx * fx + rz * fz, slip = rx * sx + rz * sz;
-    const push = PHYS.thrust - PHYS.drag * along - PHYS.drag2 * board.drag * along * Math.abs(along);
+    const push = PHYS.thrust + (boosts.speed > 0 ? 9 : 0) - (hunt.grabbed ? 4 : 0) - PHYS.drag * along - PHYS.drag2 * board.drag * along * Math.abs(along);
     const grip = board.grip * (1 - 0.6 * p.white);
     // Rails bite: sideways slip is turned into forward speed, so a clean carve keeps its momentum.
     const bite = slip * (1 - Math.exp(-grip * dt)), before = Math.hypot(along, slip);
@@ -3003,7 +3019,7 @@ function stepPlayer(dt, t) {
     az += (SWELL.nz * shove + SWELL.pz * 9 - p.vz) * foam;
     p.vx += ax * dt;
     p.vz += az * dt;
-    p.balance -= p.white * dt * 0.36 / board.stable;
+    loseBalance(p.white * dt * 0.36 / board.stable);
   }
   p.balance = Math.min(1, p.balance + dt * (p.white > 0.15 ? 0 : 0.1 * board.stable));
   p.x += p.vx * dt;
@@ -3025,7 +3041,7 @@ function stepPlayer(dt, t) {
       p.vy += (Math.min(Math.max(rise, -12), 12) - p.vy) * (1 - Math.exp(-14 * dt));
     }
   } else {
-    p.vy -= PHYS.air * dt; // floatier than real life, for more tricks
+    p.vy -= PHYS.air * (boosts.wind > 0 ? 0.68 : 1) * dt; // floatier than real life, for more tricks
     p.y += p.vy * dt;
     p.airTime += dt;
     if (p.y <= surface) {
@@ -3051,7 +3067,7 @@ function updatePlayer(dt, t) {
     p.jump = 0;
     p.grounded = false;
     p.airTime = 0;
-    p.vy = Math.max(p.vy, 0) * 0.8 + 9 * ride.board.pop;
+    p.vy = Math.max(p.vy, 0) * 0.8 + (boosts.wind > 0 ? 10.5 : 9) * ride.board.pop;
     startTrick();
   } else if (p.jump > 0 && !p.grounded && !p.tricking) {
     p.jump = 0;
@@ -3073,7 +3089,7 @@ function updatePlayer(dt, t) {
   if (inTube) p.tube += dt;
   else if (p.tube > 0) {
     if (p.tube > 0.6) {
-      award(`${p.tube.toFixed(1)} s barrel`, Math.round(p.tube * 200));
+      award(`${p.tube.toFixed(1)} s barrel`, doubled(Math.round(p.tube * 200)));
       p.run.barrel += p.tube;
       p.run.longest = Math.max(p.run.longest, p.tube);
     }
@@ -3138,6 +3154,7 @@ function updateTricks(dt) {
   }
 }
 function countTurn(axis, dir) {
+  player.run.turns++;
   pending.push(axis === 'roll' ? 'barrel roll' : dir > 0 ? 'backflip' : 'front flip');
   if (pending.length > 1) { toast(trickName()); sfx('swipe'); }
 }
@@ -3170,7 +3187,7 @@ function land(impact) {
   }
   p.tricking = false;
   if (sketchy) {
-    p.balance -= 0.45 / ride.board.stable;
+    loseBalance(0.45 / ride.board.stable);
     toast('Sketchy landing');
     sfx('sketchy');
   } else {
@@ -3181,10 +3198,12 @@ function land(impact) {
     p.run.flips += count - rolls;
     // Every extra turn raises the multiplier, and so does every extra direction.
     const airPoints = p.airTime > 0.75 ? Math.round(p.airTime * 100) : 0;
-    const points = Math.round((airPoints + rolls * 200 + (count - rolls) * 250) * (1 + 0.5 * Math.max(0, count - 1) + 0.25 * Math.max(0, kinds - 1)));
+    const over = count && sea.over ? (sea.over === 'a mine' ? 100 : 300) : 0;
+    const points = doubled(over + Math.round((airPoints + rolls * 200 + (count - rolls) * 250) * (1 + 0.5 * Math.max(0, count - 1) + 0.25 * Math.max(0, kinds - 1))));
     if (count) sfx('land', Math.min(count, 5));
-    if (points) award([airPoints && `${p.airTime.toFixed(1)} s air`, count && trickName()].filter(Boolean).join(' + '), points);
-    if (impact > 17) p.balance -= 0.2 / ride.board.stable;
+    if (points) award([airPoints && `${p.airTime.toFixed(1)} s air`, count && trickName()].filter(Boolean).join(' + ') + (over ? ` over ${sea.over}` : ''), points);
+    sea.over = '';
+    if (impact > 17) loseBalance(0.2 / ride.board.stable);
   }
   pending = [];
   for (let i = 0; i < 26; i++) {
@@ -3193,7 +3212,12 @@ function land(impact) {
   }
 }
 
-// ---------- 14. Obstacles ----------
+// ---------- 14. The sea: coins, power-ups, mines and animals ----------
+// Everything here lives in fixed lists of slots and is drawn with one instanced mesh per kind, so a
+// busy sea costs about as much to draw as an empty one. Surf mode only.
+const sea = { group: null, nextMines: 0, nextPower: 0, calmAt: 500, safe: 0, shake: 0, over: '', ink: 0, coinQ: null, lastTube: -9, streak: 0, beeper: 0, rush: 0, hud: '' };
+const seaDummy = new THREE.Object3D(), seaTint = new THREE.Color();
+
 // Spiked steel floats: chipped orange paint, rust, and algae and barnacles at the waterline.
 const paintMap = cellTexture(256, [[0, 0]], true, (e, d, cell, dx, dy, x, y) => {
   // Fold u so the texture meets itself at the sphere's seam.
@@ -3206,70 +3230,583 @@ const paintMap = cellTexture(256, [[0, 0]], true, (e, d, cell, dx, dy, x, y) => 
   return [...c, 170 - 90 * chipped + grit * 60];
 });
 const floatMat = new THREE.MeshStandardMaterial({ ...paintMap, bumpScale: 3, roughness: 0.55, metalness: 0.15 });
-const steelMat = new THREE.MeshStandardMaterial({ color: 0x6d625a, roughness: 0.4, metalness: 0.55 });
-const barnacleMat = new THREE.MeshStandardMaterial({ color: 0xd9d2bd, roughness: 1 });
-const floatGeo = new THREE.SphereGeometry(0.78, 28, 18);
-const seamGeo = new THREE.TorusGeometry(0.785, 0.035, 8, 48).rotateX(Math.PI / 2);
-const ringGeo = new THREE.TorusGeometry(0.14, 0.03, 8, 20);
-// Spike: flared collar, straight shank, sharp tip.
-const spikeGeo = new THREE.LatheGeometry([[0.15, -0.05], [0.14, 0.03], [0.075, 0.07], [0.06, 0.26], [0, 0.56]].map(([r, y]) => new THREE.Vector2(r, y)), 12);
-const barnacleGeo = new THREE.CylinderGeometry(0.018, 0.045, 0.05, 7);
 
-function makeObstacle() {
-  const group = new THREE.Group(), dummy = new THREE.Object3D(), up = new THREE.Vector3(0, 1, 0), dir = new THREE.Vector3();
-  const stud = (mesh, n, y, a) => {
-    dir.set(Math.cos(a) * Math.sqrt(1 - y * y), y, Math.sin(a) * Math.sqrt(1 - y * y));
-    dummy.position.copy(dir).multiplyScalar(0.77);
-    dummy.quaternion.setFromUnitVectors(up, dir);
-    dummy.updateMatrix();
-    mesh.setMatrixAt(n, dummy.matrix);
-  };
-  const spikes = new THREE.InstancedMesh(spikeGeo, steelMat, 26);
-  for (let n = 0; n < 26; n++) stud(spikes, n, 0.86 - n / 25 * 1.5, n * 2.39996);
-  const barnacles = new THREE.InstancedMesh(barnacleGeo, barnacleMat, 45);
-  for (let n = 0; n < 45; n++) {
-    dummy.scale.setScalar(0.6 + Math.random());
-    stud(barnacles, n, -0.32 + Math.random() * 0.3, Math.random() * 7);
+// ----- Power-ups. time = seconds, price = the shop upgrade that makes them last half as long again.
+const POWERS = [
+  { id: 'speed', name: 'Shave ice', what: 'Speed!', time: 6, price: 250, note: 'Speed lasts 9 seconds instead of 6.' },
+  { id: 'shield', name: 'Bubble shield', what: 'Blocks one hit', time: 0, price: 300, note: 'Your bubble blocks two hits.' },
+  { id: 'magnet', name: 'Coin magnet', what: 'Pulls in barrel coins', time: 10, price: 200, note: 'Pulls in coins for 15 seconds instead of 10.' },
+  { id: 'wind', name: 'Trade wind', what: 'Bigger air', time: 10, price: 250, note: 'Big air lasts 15 seconds instead of 10.' },
+  { id: 'lei', name: 'Golden lei', what: 'Double points', time: 12, price: 300, note: 'Double points for 18 seconds instead of 12.' },
+  { id: 'wax', name: 'Fresh wax', what: 'Full balance', time: 8, price: 200, note: 'Steady feet for 12 seconds instead of 8.' },
+];
+const boosts = Object.fromEntries(POWERS.map((p) => [p.id, 0])); // seconds left, or hits left for the shield
+const powerFull = (p) => (p.id === 'shield' ? (owns('power', p) ? 2 : 1) : p.time * (owns('power', p) ? 1.5 : 1));
+const doubled = (points) => (boosts.lei > 0 ? points * 2 : points);
+const powerIcons = {};
+function powerIcon(id) { // a paper badge; used in the water, on screen and in the shop
+  if (powerIcons[id]) return powerIcons[id];
+  const canvas = powerIcons[id] = document.createElement('canvas'), g = canvas.getContext('2d');
+  canvas.width = canvas.height = 128;
+  const dot = (x, y, r, color) => { g.fillStyle = color; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
+  const shape = (color, points) => { g.fillStyle = color; g.beginPath(); points.forEach(([x, y]) => g.lineTo(x, y)); g.closePath(); g.fill(); };
+  const line = (color, width, draw) => { g.strokeStyle = color; g.lineWidth = width; g.lineCap = 'round'; g.beginPath(); draw(); g.stroke(); };
+  const burst = (r, color) => shape(color, Array.from({ length: 28 }, (_, i) => { const a = i / 28 * Math.PI * 2, d = i % 2 ? r : r * 0.88; return [64 + Math.cos(a) * d, 64 + Math.sin(a) * d]; }));
+  burst(63, '#fff6e6');
+  burst(55, { speed: '#17a2a0', shield: '#2f6fd0', magnet: '#ffd24a', wind: '#2a9a5e', lei: '#7a3ad0', wax: '#ff8f3a' }[id]);
+  if (id === 'speed') {
+    g.save();
+    g.beginPath(); g.arc(64, 56, 27, Math.PI, 0); g.lineTo(91, 62); g.lineTo(37, 62); g.clip();
+    ['#ff4a6e', '#ffd24a', '#4ac3ff'].forEach((color, i) => { g.fillStyle = color; g.fillRect(37 + i * 18, 20, 18, 50); });
+    g.restore();
+    shape('#fff6e6', [[35, 62], [93, 62], [66, 104], [62, 104]]);
+  } else if (id === 'shield') {
+    dot(64, 64, 34, '#bfe8ff'); dot(64, 64, 28, '#6fb4f2'); dot(52, 50, 8, '#fff6e6');
+  } else if (id === 'magnet') {
+    line('#e8385d', 17, () => { g.arc(64, 60, 24, Math.PI, 0); g.moveTo(40, 60); g.lineTo(40, 80); g.moveTo(88, 60); g.lineTo(88, 80); });
+    g.fillStyle = '#fff6e6'; g.fillRect(31, 76, 18, 15); g.fillRect(79, 76, 18, 15);
+  } else if (id === 'wind') {
+    line('#fff6e6', 9, () => { g.moveTo(28, 54); g.lineTo(76, 54); g.arc(76, 42, 12, Math.PI / 2, -Math.PI * 0.9, true); g.moveTo(28, 72); g.lineTo(88, 72); g.arc(88, 84, 12, -Math.PI / 2, Math.PI * 0.8); g.moveTo(38, 90); g.lineTo(62, 90); });
+  } else if (id === 'lei') {
+    for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2, x = 64 + Math.cos(a) * 29, y = 64 + Math.sin(a) * 29; dot(x, y, 11, i % 2 ? '#ffd24a' : '#ffb32e'); dot(x, y, 4, '#fff6e6'); }
+  } else {
+    shape('#fff6e6', [[34, 48], [88, 40], [96, 76], [42, 88]]); shape('#ffd9a8', [[42, 88], [96, 76], [97, 86], [44, 98]]);
+    line('#e8385d', 6, () => { g.moveTo(50, 66); g.quadraticCurveTo(58, 54, 66, 63); g.quadraticCurveTo(74, 72, 82, 58); });
   }
-  const ring = new THREE.Mesh(ringGeo, steelMat);
-  ring.position.y = 0.88;
-  group.add(new THREE.Mesh(floatGeo, floatMat), new THREE.Mesh(seamGeo, steelMat), spikes, barnacles, ring);
-  group.userData.phase = Math.random() * 7;
-  return group;
+  return canvas;
 }
 
-const obstacles = Array.from({ length: CFG.obstacleCount }, () => {
-  const mesh = makeObstacle();
-  scene.add(mesh);
-  return mesh;
-});
+// ----- The slots
+const mines = Array.from({ length: 22 }, () => ({ alive: false, kind: 0, x: 0, z: 0, y: 0, vx: 0, vz: 0, mate: null, blink: 0, near: 99, passed: false, fuse: -1, seed: 0 })); // kind: 0 classic, 1 chained, 2 drifting
+const coins = Array.from({ length: 30 }, () => ({ alive: false, wave: null, u: 0, q: 0, t: 0, x: 0, y: 0, z: 0 }));
+const pickups = Array.from({ length: 3 }, () => ({ alive: false, power: POWERS[0], wave: null, u: 0, q: 0, x: 0, z: 0, t: 0, sprite: null }));
+const beasts = Array.from({ length: 8 }, () => ({ alive: false, kind: 0, x: 0, y: 0, z: 0, vx: 0, vz: 0, yaw: 0, size: 1, seed: 0, hit: false }));
+const blasts = [];
+const BEASTS = [
+  { id: 'shark', from: 650, name: 'Shark', got: 'A shark got you.' },
+  { id: 'barracuda', from: 280, name: 'Barracuda', got: 'Barracudas knocked you off.' },
+  { id: 'jelly', from: 380, name: 'Jellyfish', got: 'Stung by a jellyfish.' },
+  { id: 'squid', from: 1100, name: 'Squid', got: 'A squid dragged you under.' },
+];
+const hunt = { kind: -1, phase: 0, t: 0, wait: 0, last: -1, a: 0, side: 1, grabbed: false, tricks: 0 }; // the animal attack going on now
 
-function placeObstacle(o, distance) {
-  const { x, z } = heading(), side = (Math.random() - 0.5) * 70;
-  o.position.x = player.x + x * distance - z * side;
-  o.position.z = player.z + z * distance + x * side;
+function buildSea() {
+  const group = sea.group = new THREE.Group();
+  scene.add(group);
+  const instanced = (geometry, material, count) => {
+    const mesh = new THREE.InstancedMesh(geometry, material, count);
+    seaDummy.position.set(0, -500, 0);
+    seaDummy.updateMatrix();
+    for (let i = 0; i < count; i++) { mesh.setMatrixAt(i, seaDummy.matrix); mesh.setColorAt(i, seaTint.setScalar(1)); }
+    mesh.frustumCulled = false;
+    group.add(mesh);
+    return mesh;
+  };
+  const baked = (source, roughness, count) => { const { geometry, material } = bake(source, roughness); return instanced(geometry, material, count); };
+
+  // Mine: the painted float, with its horns, seam and barnacles in one mesh and the lamp in another.
+  const fittings = new THREE.Group(), up = new THREE.Vector3(0, 1, 0), dir = new THREE.Vector3();
+  const iron = paint([124, 112, 104]), tip = paint([255, 70, 50]), shell = paint([217, 210, 189]);
+  const stud = (geo, material, y, a, out) => {
+    const mesh = new THREE.Mesh(geo, material);
+    dir.set(Math.cos(a) * Math.sqrt(1 - y * y), y, Math.sin(a) * Math.sqrt(1 - y * y));
+    mesh.position.copy(dir).multiplyScalar(out);
+    mesh.quaternion.setFromUnitVectors(up, dir);
+    fittings.add(mesh);
+  };
+  for (let n = 0; n < 22; n++) {
+    const y = 0.8 - n / 21 * 1.4, a = n * 2.39996;
+    stud(new THREE.LatheGeometry([[0.16, -0.05], [0.14, 0.04], [0.075, 0.08], [0.06, 0.26], [0, 0.3]].map(([r, h]) => new THREE.Vector2(r, h)), 9), iron, y, a, 0.77);
+    stud(new THREE.ConeGeometry(0.075, 0.26, 8).translate(0, 0.36, 0), tip, y, a, 0.77);
+  }
+  for (let n = 0; n < 20; n++) stud(new THREE.CylinderGeometry(0.02, 0.05, 0.05, 6), shell, -0.32 + Math.random() * 0.3, Math.random() * 7, 0.77);
+  fittings.add(new THREE.Mesh(new THREE.TorusGeometry(0.785, 0.035, 6, 36).rotateX(Math.PI / 2), iron), new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.26, 0.16, 12).translate(0, 0.8, 0), iron));
+  sea.float = instanced(new THREE.SphereGeometry(0.78, 24, 16), floatMat, mines.length);
+  sea.fittings = baked(fittings, 0.5, mines.length);
+  sea.lamp = instanced(new THREE.SphereGeometry(0.25, 12, 8).translate(0, 1, 0), new THREE.MeshBasicMaterial(), mines.length);
+  sea.chain = instanced(new THREE.TorusGeometry(0.17, 0.05, 6, 10).scale(1, 1.4, 1), new THREE.MeshStandardMaterial({ color: 0x8a8078, roughness: 0.4, metalness: 0.5 }), 72);
+
+  // Coin with a flower stamped on it
+  const coin = new THREE.Group(), gold = paint([255, 196, 40]), rim = paint([214, 132, 18]);
+  coin.add(new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.1, 20).rotateX(Math.PI / 2), rim), new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.13, 20).rotateX(Math.PI / 2), gold));
+  for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; coin.add(new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6).scale(1, 1, 0.9).translate(Math.cos(a) * 0.15, Math.sin(a) * 0.15, 0), paint([255, 240, 190]))); }
+  sea.coins = baked(coin, 0.25, coins.length);
+  sea.coins.material.emissive = new THREE.Color(0xa86a08); // it is dark in there
+
+  // Shark (manō): grey over white, tall fin, a mouth full of teeth.
+  const shark = new THREE.Group(), skin = skinLike(0.4), grey = [94, 114, 130], dark = [58, 74, 92], white = [236, 238, 234];
+  const girth = curve([[0, 0.05], [0.08, 0.2], [0.3, 0.44], [0.55, 0.4], [0.85, 0.14], [1, 0.06]]);
+  const body = makeLoft({ len: 4, rings: 26, sides: 14, material: skin, radius: (t) => [girth(t) * 0.9, girth(t), girth(t) * 0.85], color: (t, high) => (high < -0.25 ? white : mix3(grey, dark, smooth(0.1, 1, high))) });
+  body.bend(0, 0, 2, flat(0), flat(0)); // tail at +z, snout at -z, or the other way up: matches the barracuda
+  shark.add(body.mesh);
+  for (const [len, x, y, z, turn, root] of [[1.15, 0, 0.36, 0.05, 1, 0.75], [0.95, 0, 0, 1.9, 1, 0.4], [0.6, 0, 0, 1.9, -1, 0.35]]) {
+    const f = finMesh({ len, root, tip: 0.25, sweep: 0.8, thick: 0.04, color: dark }, skin);
+    f.position.set(x, y, z);
+    f.rotation.z = turn * Math.PI / 2;
+    shark.add(f);
+  }
+  for (const side of [-1, 1]) {
+    const f = finMesh({ len: 1, root: 0.5, tip: 0.25, sweep: 0.8, thick: 0.04, color: dark }, skin);
+    f.position.set(side * 0.3, -0.12, -0.6);
+    f.scale.x = side;
+    f.rotation.z = -side * 0.3;
+    shark.add(f);
+  }
+  shark.add(new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 8).scale(1, 0.55, 1.1).translate(0, -0.12, -1.62), paint([150, 24, 44])));
+  for (let i = 0; i < 9; i++) { const a = (i / 8 - 0.5) * 2.4; shark.add(new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.14, 5).rotateX(Math.PI).translate(Math.sin(a) * 0.25, -0.06, -1.62 - Math.cos(a) * 0.26), paint([255, 252, 240]))); }
+  eyePair(shark, { x: 0.27, y: 0.12, z: -1.35, r: 0.075, iris: 0xffd24a, slit: true });
+
+  // Jellyfish: a striped bell on ribbons.
+  const jelly = new THREE.Group();
+  jelly.add(new THREE.Mesh(new THREE.SphereGeometry(0.62, 18, 10, 0, 7, 0, 1.75).scale(1, 0.85, 1), paint([255, 112, 190])), new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.07, 6, 24).rotateX(Math.PI / 2).translate(0, -0.06, 0), paint([255, 214, 240])));
+  for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2; jelly.add(new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6).translate(Math.cos(a) * 0.42, 0.34, Math.sin(a) * 0.42), paint([255, 236, 120])), new THREE.Mesh(new THREE.ConeGeometry(0.07, 1, 5).rotateX(Math.PI).translate(Math.cos(a) * 0.4, -0.5, Math.sin(a) * 0.4), paint([214, 74, 170]))); }
+
+  const { barracuda, squid } = foeModels();
+  sea.beasts = [baked(shark, 0.35, 1), baked(barracuda, 0.3, 3), baked(jelly, 0.3, beasts.length), baked(squid, 0.35, 1)];
+  sea.beasts[2].material.emissive = new THREE.Color(0x4a1038);
+
+  for (const p of pickups) {
+    p.sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: null, transparent: true, depthWrite: false }));
+    p.sprite.visible = false;
+    group.add(p.sprite);
+  }
+  for (const p of POWERS) { p.map = new THREE.CanvasTexture(powerIcon(p.id)); p.map.colorSpace = THREE.SRGBColorSpace; }
+
+  const glass = `varying vec3 vN, vV; void main() { vec4 m = modelViewMatrix * vec4(position, 1.0); vN = normalMatrix * normal; vV = -m.xyz; gl_Position = projectionMatrix * m; }`;
+  sea.bubble = new THREE.Mesh(new THREE.SphereGeometry(1.9, 28, 18), new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, vertexShader: glass,
+    fragmentShader: `varying vec3 vN, vV; void main() { float rim = 1.0 - abs(dot(normalize(vN), normalize(vV))); gl_FragColor = vec4(mix(vec3(0.35, 0.8, 1.0), vec3(1.0, 0.75, 0.95), rim * rim), 0.08 + 0.75 * rim * rim * rim); }`,
+  }));
+  group.add(sea.bubble);
+  for (let i = 0; i < 4; i++) {
+    const flash = (geo, color) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, side: THREE.DoubleSide })); m.visible = false; group.add(m); return m; };
+    blasts.push({ t: 9, x: 0, z: 0, ball: flash(new THREE.IcosahedronGeometry(1, 2), 0xffb347), core: flash(new THREE.IcosahedronGeometry(1, 1), 0xfff3c4), ring: flash(new THREE.RingGeometry(0.8, 1, 48).rotateX(-Math.PI / 2), 0xffffff) });
+  }
 }
+
+function resetSea() {
+  for (const list of [mines, coins, pickups, beasts]) for (const item of list) item.alive = false;
+  for (const blast of blasts) blast.t = 9;
+  for (const p of POWERS) boosts[p.id] = 0;
+  Object.assign(sea, { nextMines: 0, nextPower: 60, calmAt: 500, safe: 0, shake: 0, over: '', ink: 0, coinQ: null, lastTube: -9, streak: 0, hud: '' });
+  Object.assign(hunt, { kind: -1, phase: 0, t: 0, wait: 3, last: -1, grabbed: false });
+  $('ink').style.opacity = 0;
+  $('powers').replaceChildren();
+  $('threat').hidden = true;
+}
+
 function heading() { // the way the rider is really moving
   const { vx, vz, yaw } = player, speed = Math.hypot(vx, vz);
   return speed > 3 ? { x: vx / speed, z: vz / speed } : { x: Math.sin(yaw), z: -Math.cos(yaw) };
 }
+const slot = (list) => list.find((item) => !item.alive);
 
-function updateObstacles(t) {
-  const { x, z } = heading();
-  for (const o of obstacles) {
-    const dx = o.position.x - player.x, dz = o.position.z - player.z;
-    const far = Math.hypot(dx, dz);
-    if (far > 190 || (far > 60 && dx * x + dz * z < -25)) // nearby ones stay put, so turning round doesn't clear the sea
-      placeObstacle(o, 115 + Math.random() * 65);
-    const surface = waveHeight(o.position.x, o.position.z, t);
-    o.position.y = surface + 0.25;
-    o.rotation.set(0.16 * Math.sin(t * 1.3 + o.userData.phase), o.userData.phase, 0.16 * Math.sin(t * 1.1 + o.userData.phase * 2));
-    // Grow in at the spawn distance so buoys don't pop into view.
-    o.scale.setScalar(1 - THREE.MathUtils.smoothstep(Math.hypot(o.position.x - player.x, o.position.z - player.z), 90, 115) * 0.999);
-    o.visible = state !== 'menu' && mode === 'surf';
-    const near = Math.hypot(o.position.x - player.x, o.position.z - player.z) < CFG.hitRadius;
-    if (state === 'playing' && mode === 'surf' && near && player.y - surface < CFG.hitHeight) wipeOut();
+// ----- Taking hits
+function loseBalance(amount) { player.balance -= amount * (boosts.wax > 0 ? 0.4 : 1); }
+function popShield() {
+  if (!boosts.shield) return false;
+  boosts.shield--;
+  sea.safe = 1.5;
+  toast(boosts.shield ? 'Blocked! One more left' : 'Shield popped');
+  sfx('shield');
+  return true;
+}
+function takeHit(amount, text, reason) { // an animal, a chain or a blast; costs balance
+  if (sea.safe > 0) return;
+  if (popShield()) return;
+  sea.safe = 1.3;
+  sea.shake = 0.5;
+  loseBalance(amount);
+  sfx('hurt');
+  toast(text);
+  if (player.balance > 0) return;
+  player.balance = 0;
+  updateHud();
+  wipeOut(reason);
+}
+
+// ----- Mines. Every pattern leaves a way through.
+function layMine(ahead, side, kind = 0) {
+  const m = slot(mines), { x, z } = heading();
+  if (!m) return null;
+  return Object.assign(m, {
+    alive: true, kind, mate: null, blink: 0, near: 99, passed: false, fuse: -1, seed: Math.random() * 7,
+    x: player.x + x * ahead - z * side, z: player.z + z * ahead + x * side,
+    vx: kind === 2 ? SWELL.nx * 3.4 : 0, vz: kind === 2 ? SWELL.nz * 3.4 : 0,
+  });
+}
+function layPattern(ahead) {
+  const far = player.distance, mid = (Math.random() - 0.5) * 26, turn = Math.random() < 0.5 ? -1 : 1, pick = Math.random();
+  if (far > 250 && pick < 0.2) { // chained pair
+    const a = layMine(ahead, mid - 5, 1), b = layMine(ahead + 2, mid + 5, 1);
+    if (a && b) { a.mate = b; b.mate = a; }
+    layMine(ahead + 14, mid + turn * 17);
+  } else if (far > 180 && pick < 0.38) { // drifters
+    layMine(ahead, mid - 8, 2); layMine(ahead + 16, mid + 8, 2);
+  } else if (far > 120 && pick < 0.58) { // slalom
+    for (let i = 0; i < 4; i++) layMine(ahead + i * 15, mid + turn * (i % 2 ? 4.5 : -4.5));
+  } else if (pick < 0.78) { // gate
+    for (const side of [-15, -6, 6, 15]) layMine(ahead + Math.random() * 3, mid + side);
+  } else { // slanted line, open at one end
+    for (let i = 0; i < 4; i++) layMine(ahead + i * 4, mid + turn * (i * 6 - 6));
   }
+}
+function explode(m, t) {
+  m.alive = false;
+  const blast = blasts.reduce((a, b) => (b.t > a.t ? b : a));
+  Object.assign(blast, { t: 0, x: m.x, z: m.z });
+  splash(m.x, m.z, t, 70, 9);
+  sfx('boom');
+  const close = Math.hypot(m.x - player.x, m.z - player.z);
+  sea.shake = Math.max(sea.shake, 0.9 * (1 - clamp01(close / 30)));
+  if (m.mate?.alive && m.mate.fuse < 0) m.mate.fuse = 0.16;
+  for (const other of mines) if (other.alive && other.fuse < 0 && Math.hypot(other.x - m.x, other.z - m.z) < 7) other.fuse = 0.2;
+  let caught = '';
+  for (const b of beasts) {
+    if (!b.alive || Math.hypot(b.x - m.x, b.z - m.z) > 6) continue;
+    b.alive = false;
+    caught = BEASTS[b.kind].name;
+  }
+  if (!caught) return;
+  award(`${caught} blown up`, doubled(150)); // once per blast, however many it catches
+  sfx('enemy-die');
+}
+function updateMines(dt, t) {
+  const p = player, { x, z } = heading(), playing = state === 'playing';
+  let closest = null, closestAt = 34;
+  for (const m of mines) {
+    if (!m.alive) continue;
+    m.x += m.vx * dt;
+    m.z += m.vz * dt;
+    const dx = m.x - p.x, dz = m.z - p.z, far = Math.hypot(dx, dz);
+    if (far > 190 || (far > 45 && dx * x + dz * z < -20)) { m.alive = false; continue; }
+    const surface = waveHeight(m.x, m.z, t), high = p.y - surface;
+    m.y = surface + 0.25;
+    if (m.fuse >= 0 && (m.fuse -= dt) < 0) { explode(m, t); continue; }
+    if (far < closestAt) { closest = m; closestAt = far; }
+    m.blink += dt * (1 + 8 * clamp01((32 - far) / 28));
+    if (!playing || m.fuse >= 0) continue;
+    if (far < CFG.hitRadius && high < CFG.hitHeight) {
+      if (sea.safe > 0) { explode(m, t); continue; }
+      explode(m, t);
+      if (popShield()) continue;
+      p.balance = 0;
+      updateHud();
+      wipeOut('You hit a mine.');
+      return;
+    }
+    if (far < 2.2 && high >= CFG.hitHeight && !m.passed) { m.passed = true; m.fuse = 0.4; sea.over ||= 'a mine'; continue; } // hopped it: goes off behind you
+    m.near = Math.min(m.near, far);
+    if (m.near < 3 && far > m.near + 0.5 && high < CFG.hitHeight) { // scraped past
+      explode(m, t);
+      p.vx -= dx / far * 5;
+      p.vz -= dz / far * 5;
+      takeHit(0.22, 'Too close!', 'A mine went off beside you.');
+      if (state !== 'playing') return;
+      continue;
+    }
+    if (m.kind === 1 && m.mate?.alive && m.fuse < 0) { // the chain between two mines
+      const cx = m.mate.x - m.x, cz = m.mate.z - m.z, along = clamp01((-dx * cx - dz * cz) / (cx * cx + cz * cz));
+      if (Math.hypot(dx + cx * along, dz + cz * along) > 0.9 || high > 0.9) continue;
+      m.fuse = m.mate.fuse = 0.35; // it snags, and both go off
+      takeHit(0.45, 'Snagged a chain!', 'You got caught on a chain.');
+      if (state !== 'playing') return;
+    }
+  }
+  if (playing && closest && Math.floor(closest.blink) !== sea.beeper) { sea.beeper = Math.floor(closest.blink); sfx('beep', 1 + clamp01((20 - closestAt) / 20)); }
+}
+
+// ----- Coins: only in the barrel, laid out ahead along the face. Leave the tube and they are gone.
+function updateCoins(dt, t) {
+  const p = player, n = p.near, q = swellQ(p.x, p.z), inside = state === 'playing' && p.inTube;
+  if (inside) {
+    sea.lastTube = t;
+    const { reach } = lipRoof(n);
+    if (sea.coinQ === null || sea.coinQ < q - 6) sea.coinQ = q + 6;
+    while (sea.coinQ < q + 24) {
+      const c = slot(coins);
+      if (!c) break;
+      Object.assign(c, { alive: true, wave: n.wave, t: 0, q: sea.coinQ, u: Math.min(Math.max(n.u + 2.6 * Math.sin(sea.coinQ * 0.17), reach * 0.18), reach * 0.7) });
+      sea.coinQ += 5;
+    }
+  } else if (t - sea.lastTube > 0.5) sea.coinQ = null;
+  const gone = sea.coinQ === null;
+  for (const c of coins) {
+    if (!c.alive) continue;
+    c.t = gone ? Math.min(c.t, 0.3) - dt : Math.min(c.t + dt, 0.3); // grow in, shrink away
+    if (c.t <= 0 || c.q < q - 5) { c.alive = false; if (!gone) sea.streak = 0; continue; }
+    const s = c.wave.s + c.u;
+    c.x = SWELL.nx * s + SWELL.px * c.q;
+    c.z = SWELL.nz * s + SWELL.pz * c.q;
+    c.y = waveHeight(c.x, c.z, t) + 0.8;
+    if (!inside) continue;
+    const du = swellS(p.x, p.z) - s, dq = q - c.q, far = Math.hypot(du, dq);
+    if (boosts.magnet > 0 && far < 13) { const pull = Math.min(1, 30 * dt / Math.max(far, 0.1)); c.u += du * pull; c.q += dq * pull; }
+    if (far > 1.6) continue;
+    c.alive = false;
+    p.run.coins++;
+    sfx('coin', 1 + Math.min(sea.streak++, 14) * 0.5); // climbs a scale while you keep catching them
+  }
+}
+
+// ----- Power-ups
+function dropPower() {
+  const p = slot(pickups), n = player.near, { x, z } = heading();
+  if (!p) return;
+  Object.assign(p, { alive: true, t: 0, power: POWERS[Math.floor(Math.random() * POWERS.length)], wave: null });
+  if (n.u > -8 && n.u < 32 && x * SWELL.px + z * SWELL.pz > 0.4) { // somewhere on the wave being ridden
+    Object.assign(p, { wave: n.wave, u: n.wave.type.front * (0.35 + Math.random() * 1.2), q: swellQ(player.x, player.z) + 95 });
+  } else {
+    const side = (Math.random() - 0.5) * 24;
+    Object.assign(p, { x: player.x + x * 95 - z * side, z: player.z + z * 95 + x * side });
+  }
+  p.sprite.material.map = p.power.map;
+  p.sprite.material.needsUpdate = true;
+}
+function updatePowers(dt, t) {
+  const p = player, { x, z } = heading();
+  for (const id in boosts) if (id !== 'shield') boosts[id] = Math.max(0, boosts[id] - dt);
+  for (const item of pickups) {
+    item.sprite.visible = item.alive;
+    if (!item.alive) continue;
+    item.t += dt;
+    if (item.wave) {
+      const s = item.wave.s + item.u;
+      item.x = SWELL.nx * s + SWELL.px * item.q;
+      item.z = SWELL.nz * s + SWELL.pz * item.q;
+    }
+    const dx = item.x - p.x, dz = item.z - p.z, far = Math.hypot(dx, dz), y = waveHeight(item.x, item.z, t);
+    if (far > 200 || (far > 30 && dx * x + dz * z < 0) || item.t > 25) { item.alive = item.sprite.visible = false; continue; }
+    item.sprite.position.set(item.x, y + 1.7 + 0.25 * Math.sin(t * 3), item.z);
+    item.sprite.scale.setScalar(Math.min(1, item.t * 2) * (2.5 + 0.18 * Math.sin(t * 6)));
+    if (state !== 'playing' || far > 2.4 || p.y - y > 4) continue;
+    item.alive = item.sprite.visible = false;
+    const { power: got } = item;
+    boosts[got.id] = powerFull(got);
+    if (got.id === 'wax') p.balance = 1;
+    p.run.powers++;
+    toast(`${got.name}: ${got.what}`);
+    sfx('power');
+    splash(item.x, item.z, t, 24, 5);
+  }
+}
+
+// ----- Animals: one attack at a time, always with a warning first.
+function startHunt(kind) {
+  const p = player, { x, z } = heading(), side = Math.random() < 0.5 ? -1 : 1;
+  Object.assign(hunt, { kind, phase: 0, t: 0, side, last: kind, a: side * 1.2, grabbed: false });
+  const spawn = (more) => { const b = slot(beasts); return b && Object.assign(b, { alive: true, kind, vx: 0, vz: 0, y: -3, yaw: 0, size: 1, seed: Math.random() * 7, hit: false, ...more }); };
+  if (kind === 0) { spawn({ x: p.x + x * 20, z: p.z + z * 20 }); toast('Shark!'); } else if (kind === 1) {
+    // They cross your line exactly when you would get there.
+    const eta = 2.5, speed = 13;
+    for (let i = 0; i < 3; i++) {
+      const on = p.speed * eta + (i - 1) * 3.4;
+      spawn({ size: 1.5, x: p.x + x * on - z * side * speed * eta, z: p.z + z * on + x * side * speed * eta, vx: z * side * speed, vz: -x * side * speed });
+    }
+    toast('Barracudas! Jump!');
+  } else if (kind === 2) {
+    const mid = (Math.random() - 0.5) * 8;
+    for (let i = 0; i < 7; i++) { const a = i * 2.4, r = 2.6 * Math.sqrt(i) + 1, on = 100 + Math.cos(a) * r * 1.6, off = mid + Math.sin(a) * r; spawn({ x: p.x + x * on - z * off, z: p.z + z * on + x * off, size: 1 + Math.random() * 0.5 }); }
+  } else { spawn({ x: p.x + x * 18, z: p.z + z * 18, size: 2 }); toast('Squid!'); }
+  sfx('danger');
+}
+function endHunt(dodged) {
+  const { from } = BEASTS[hunt.kind];
+  for (const b of beasts) b.alive = false;
+  if (dodged && state === 'playing') { player.run.dodged++; award(`${BEASTS[hunt.kind].name} dodged`, doubled(75)); }
+  Object.assign(hunt, { kind: -1, grabbed: false, wait: Math.max(6, 15 - (player.distance - from) / 250) + Math.random() * 5 });
+}
+function aimAt(b, seconds, top) { // straight at where the rider will be, so a carve gets away
+  const p = player, dx = p.x + p.vx * seconds - b.x, dz = p.z + p.vz * seconds - b.z, far = Math.hypot(dx, dz), speed = Math.min(far / seconds, top);
+  b.vx = dx / far * speed;
+  b.vz = dz / far * speed;
+}
+function updateHunt(dt, t) {
+  const p = player, h = hunt, { x, z } = heading(), playing = state === 'playing';
+  if (h.kind < 0) {
+    if (!playing || p.inTube || (h.wait -= dt) > 0) return;
+    const ready = BEASTS.map((_, i) => i).filter((i) => p.distance > BEASTS[i].from && (i !== h.last || p.distance < 380));
+    if (ready.length) startHunt(ready[Math.floor(Math.random() * ready.length)]);
+    return;
+  }
+  h.t += dt;
+  const first = beasts.find((b) => b.alive), info = BEASTS[h.kind];
+  if (!first) { endHunt(false); return; } // blown up by a mine
+  const reaches = (b, r) => playing && Math.hypot(b.x - p.x, b.z - p.z) < r && p.y - waveHeight(p.x, p.z, t) < 1.5;
+  const next = () => { h.phase++; h.t = 0; };
+
+  if (h.kind === 0) { // circles with only the fin out, rises, then charges in a straight line
+    if (h.phase < 2) {
+      h.a += h.side * dt * (h.phase ? 0.5 : 1.5);
+      const r = 14, cx = p.x + x * 7, cz = p.z + z * 7, a = Math.atan2(x, -z) + h.a, px = first.x, pz = first.z;
+      const ease = 1 - Math.exp(-5 * dt);
+      first.x += p.vx * dt + (cx + Math.sin(a) * r - first.x) * ease;
+      first.z += p.vz * dt + (cz - Math.cos(a) * r - first.z) * ease;
+      first.yaw = h.phase ? Math.atan2(p.x - first.x, first.z - p.z) : Math.atan2(first.x - px, pz - first.z);
+      first.y += ((h.phase ? -0.35 : -1.05) - first.y) * (1 - Math.exp(-4 * dt));
+      if (h.t > (h.phase ? 0.7 : 3)) { next(); if (h.phase === 2) { aimAt(first, 1.1, 34); sfx('swipe'); } }
+    } else {
+      first.yaw = Math.atan2(first.vx, -first.vz);
+      first.y += ((h.t > 1.8 ? -3 : 0.2) - first.y) * (1 - Math.exp(-5 * dt));
+      if (!first.hit && h.t < 1.9 && reaches(first, 1.9)) { first.hit = true; takeHit(0.5, 'Chomp!', info.got); }
+      if (h.t > 2.4) endHunt(!first.hit);
+    }
+  } else if (h.kind === 1) {
+    for (const b of beasts) {
+      if (!b.alive) continue;
+      b.yaw = Math.atan2(b.vx, -b.vz);
+      b.y = 0.1 + 0.7 * Math.max(0, Math.sin(h.t * 5 + b.seed));
+      if (!first.hit && reaches(b, 1.7)) { first.hit = true; takeHit(0.4, 'Rammed!', info.got); }
+    }
+    if (h.t > 4.6) endHunt(!first.hit);
+  } else if (h.kind === 2) {
+    let near = 1e9, passed = true;
+    for (const b of beasts) {
+      if (!b.alive) continue;
+      b.y = 0.15 + 0.15 * Math.sin(t * 2 + b.seed);
+      const dx = b.x - p.x, dz = b.z - p.z;
+      near = Math.min(near, Math.hypot(dx, dz));
+      if (dx * x + dz * z > -6) passed = false;
+      if (sea.safe <= 0 && reaches(b, 1.1 + 0.5 * b.size)) { first.hit = true; takeHit(0.3, 'Zap!', info.got); }
+    }
+    if (h.phase === 0 && near < 60) { next(); toast('Jellyfish ahead'); }
+    if (near > 170 || (passed && near > 12) || h.t > 20) endHunt(passed && !first.hit);
+  } else if (h.phase < 2) { // squid: swims ahead, squirts, then lunges back
+    const off = 5 * Math.sin(h.t * 1.8) * h.side, ease = 1 - Math.exp(-4 * dt);
+    first.x += p.vx * dt + (p.x + x * 15 - z * off - first.x) * ease;
+    first.z += p.vz * dt + (p.z + z * 15 + x * off - first.z) * ease;
+    first.yaw = Math.atan2(p.x - first.x, first.z - p.z);
+    first.y += (0.7 - first.y) * ease;
+    if (h.phase === 0 && h.t > 1.6) { next(); if (!popShield()) { sea.ink = 4; sfx('ink'); toast('Inked!'); } }
+    if (h.phase === 1 && h.t > 2) { next(); aimAt(first, 1, 34); sfx('swipe'); }
+  } else if (h.phase === 2) {
+    if (reaches(first, 1.9)) {
+      if (popShield()) endHunt(false); else { next(); h.grabbed = true; h.tricks = p.run.turns; toast('Do a trick to shake it off!'); sfx('hurt'); }
+    } else if (h.t > 2) endHunt(true);
+  } else { // holding on to the nose of the board
+    first.vx = first.vz = 0;
+    first.x = p.x + Math.sin(p.yaw) * 1.1;
+    first.z = p.z - Math.cos(p.yaw) * 1.1;
+    first.y = 0.5 + p.y - waveHeight(first.x, first.z, t);
+    first.yaw = p.yaw + Math.PI + 0.2 * Math.sin(t * 9);
+    if (playing) loseBalance(0.17 * dt);
+    if (playing && p.balance <= 0) { p.balance = 0; updateHud(); wipeOut(info.got); return; }
+    if (p.run.turns > h.tricks) { splash(first.x, first.z, t, 30, 6); sfx('enemy-die'); p.run.dodged++; endHunt(false); award('Squid shaken off', doubled(200)); } else if (h.t > 9) endHunt(false);
+  }
+  for (const b of beasts) {
+    if (!b.alive) continue;
+    b.x += b.vx * dt;
+    b.z += b.vz * dt;
+    if (!p.grounded && Math.hypot(b.x - p.x, b.z - p.z) < 3 && !h.grabbed) sea.over = { shark: 'a shark', barracuda: 'barracudas', jelly: 'jellyfish', squid: 'a squid' }[info.id];
+  }
+}
+function pointAtThreat() { // an arrow at the edge of the screen for whatever is coming from out of view
+  const b = state === 'playing' && !hunt.grabbed && hunt.kind !== 2 ? beasts.find((item) => item.alive) : null;
+  let side = '';
+  if (b) {
+    const rel = wrapAngle(Math.atan2(b.x - camera.position.x, camera.position.z - b.z) - menuView.yaw), view = Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect) * 0.92;
+    if (Math.abs(rel) > view) side = Math.abs(rel) > 2.4 ? 'back' : rel < 0 ? 'left' : 'right';
+  }
+  $('threat').hidden = !side;
+  if (side) $('threat').dataset.side = side;
+}
+
+// ----- Every frame
+function updateSea(dt, t) {
+  sea.group.visible = state !== 'menu' && mode === 'surf';
+  if (!sea.group.visible) return;
+  const p = player;
+  sea.safe = Math.max(0, sea.safe - dt);
+  sea.shake = Math.max(0, sea.shake - dt * 1.8);
+  if (p.grounded && p.airTime === 0) sea.over = '';
+  if (state === 'playing' && dt > 0) {
+    if (p.distance > sea.calmAt) { sea.calmAt += 500; sea.nextMines += 80; hunt.wait += 5; } // a breather
+    if (sea.nextMines === 0 && p.distance > 35) { // start easy: two gates with the way through dead ahead
+      for (const ahead of [85, 125]) for (const side of [-17, -8, 8, 17]) layMine(ahead + Math.random() * 4, side);
+      sea.nextMines = 85;
+    }
+    if (sea.nextMines && p.distance > sea.nextMines) { layPattern(118); sea.nextMines = p.distance + Math.max(32, 56 - p.distance / 60) + Math.random() * 16; }
+    if (p.distance > sea.nextPower) { dropPower(); sea.nextPower = p.distance + 190 + Math.random() * 90; }
+  }
+  updateMines(dt, t);
+  updateHunt(dt, t);
+  updateCoins(dt, t);
+  updatePowers(dt, t);
+  if (boosts.speed > 0 && state === 'playing') for (let i = 0; i < 3; i++) emitSpray(p.x + Math.random() - 0.5, p.y + 0.3, p.z + Math.random() - 0.5, -p.vx * 0.2, 1 + Math.random() * 2, -p.vz * 0.2);
+  sea.ink = Math.max(0, sea.ink - dt);
+  sea.rush += ((boosts.speed > 0 && state === 'playing' ? 1 : 0) - sea.rush) * (1 - Math.exp(-4 * dt));
+  drawSea(dt, t);
+  if (mode === 'surf') { pointAtThreat(); seaHud(); }
+}
+function place(mesh, n, x, y, z, rx, ry, rz, size) {
+  seaDummy.position.set(x, y, z);
+  seaDummy.rotation.set(rx, ry, rz);
+  seaDummy.scale.setScalar(size);
+  seaDummy.updateMatrix();
+  mesh.setMatrixAt(n, seaDummy.matrix);
+}
+function drawSea(dt, t) {
+  const p = player;
+  let n = 0, links = 0;
+  for (const m of mines) {
+    if (!m.alive) continue;
+    const far = Math.hypot(m.x - p.x, m.z - p.z), size = (1 - 0.999 * smooth(92, 117, far)) * (m.fuse >= 0 ? 1.15 : 1); // grow in at a distance
+    for (const mesh of [sea.float, sea.fittings, sea.lamp]) place(mesh, n, m.x, m.y, m.z, 0.16 * Math.sin(t * 1.3 + m.seed), m.seed, 0.16 * Math.sin(t * 1.1 + m.seed * 2), size);
+    sea.lamp.setColorAt(n, seaTint.setHex(m.fuse >= 0 || m.blink % 1 < 0.35 ? 0xff5030 : 0x5a1410));
+    sea.float.setColorAt(n++, seaTint.setHex(m.kind === 2 ? 0x9fd8ff : 0xffffff)); // drifters are cooler in colour
+    if (m.kind !== 1 || !m.mate?.alive || mines.indexOf(m) > mines.indexOf(m.mate)) continue;
+    const a = Math.atan2(m.mate.x - m.x, m.mate.z - m.z);
+    for (let i = 1; i < 24 && links < 72; i++) {
+      const k = i / 24, x = m.x + (m.mate.x - m.x) * k, z = m.z + (m.mate.z - m.z) * k;
+      place(sea.chain, links++, x, waveHeight(x, z, t) + 0.42 - 0.35 * Math.sin(k * Math.PI), z, Math.PI / 2, a, i % 2 ? Math.PI / 2 : 0, size);
+    }
+  }
+  const finish = (mesh, count) => { mesh.count = count; mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; };
+  for (const mesh of [sea.float, sea.fittings, sea.lamp]) finish(mesh, n);
+  finish(sea.chain, links);
+  n = 0;
+  for (const c of coins) if (c.alive) place(sea.coins, n++, c.x, c.y, c.z, 0, t * 3 + c.q, 0, c.t / 0.3 * 1.35);
+  finish(sea.coins, n);
+  sea.beasts.forEach((mesh, kind) => {
+    let count = 0;
+    for (const b of beasts) {
+      if (!b.alive || b.kind !== kind) continue;
+      const far = Math.hypot(b.x - p.x, b.z - p.z), wag = kind === 1 ? 0.12 * Math.sin(t * 14 + b.seed) : kind === 0 ? 0.1 * Math.sin(t * 9) : 0;
+      place(mesh, count++, b.x, waveHeight(b.x, b.z, t) + b.y, b.z, 0, -b.yaw + wag, kind > 1 ? 0.12 * Math.sin(t * 2.4 + b.seed) : 0, b.size * (1 - 0.999 * smooth(92, 117, far)));
+    }
+    finish(mesh, count);
+  });
+  sea.bubble.visible = boosts.shield > 0 && state === 'playing';
+  if (sea.bubble.visible) { sea.bubble.position.set(p.x, p.y + 0.8, p.z); sea.bubble.scale.setScalar((boosts.shield > 1 ? 1.15 : 1) + 0.03 * Math.sin(t * 5)); }
+  for (const b of blasts) {
+    b.t += dt;
+    const k = b.t / 0.6, on = k < 1;
+    b.ball.visible = b.core.visible = b.ring.visible = on;
+    if (!on) continue;
+    const y = waveHeight(b.x, b.z, t), out = 1 - (1 - k) ** 3;
+    b.ball.position.set(b.x, y + 0.8, b.z); b.ball.scale.setScalar(0.8 + 3.6 * out); b.ball.material.opacity = 0.85 * (1 - k);
+    b.core.position.copy(b.ball.position); b.core.scale.setScalar(0.5 + 2 * out); b.core.material.opacity = 1 - k;
+    b.ring.position.set(b.x, y + 0.5, b.z); b.ring.scale.setScalar(1 + 9 * out); b.ring.material.opacity = 0.8 * (1 - k);
+  }
+}
+
+// ----- On screen: coins this run, and a badge with a timer for each power-up
+function seaHud() {
+  const active = POWERS.filter((p) => boosts[p.id] > 0), text = active.map((p) => p.id + (p.id === 'shield' ? boosts.shield : '')).join();
+  $('run-coins').textContent = player.run.coins;
+  $('ink').style.opacity = state === 'playing' ? Math.min(1, sea.ink).toFixed(2) : 0;
+  if (text !== sea.hud) {
+    sea.hud = text;
+    $('powers').replaceChildren(...active.map((p) => {
+      const chip = document.createElement('li'), icon = document.createElement('canvas');
+      icon.width = icon.height = 128;
+      icon.getContext('2d').drawImage(powerIcon(p.id), 0, 0);
+      chip.setAttribute('aria-label', p.name);
+      chip.append(icon, document.createElement('i'));
+      return chip;
+    }));
+  }
+  active.forEach((p, i) => { $('powers').children[i].lastChild.style.transform = `scaleX(${clamp01(boosts[p.id] / powerFull(p)).toFixed(3)})`; });
 }
 
 // ---------- 15. Third-person camera ----------
@@ -3285,6 +3822,7 @@ function updateCamera(dt, t, snap = false) {
   // The camera trails behind, so the lip can be over it before it is over the rider.
   const behind = nearestSwell(camera.position.x, camera.position.z), above = lipRoof(behind);
   const ducked = swellLevel > 0.5 && behind.wave.type.hollow > 0.4 && above.over && behind.ahead > -8 - 18 * behind.wave.type.hollow && camera.position.y < above.height + 2;
+  if (sea.shake > 0 && !calm.matches) camera.position.y += (Math.random() - 0.5) * sea.shake;
   menuView.tube += ((player.inTube || ducked ? 1 : 0) - menuView.tube) * (1 - Math.exp(-5 * dt));
   // Swing round behind the rider, late enough that carving is visible.
   menuView.yaw += wrapAngle(player.yaw - menuView.yaw) * (snap ? 1 : 1 - Math.exp(-2.4 * dt));
@@ -3295,7 +3833,7 @@ function updateCamera(dt, t, snap = false) {
     const roof = lipRoof(nearestSwell(camTarget.x, camTarget.z));
     if (roof.over) camTarget.y = Math.min(camTarget.y, Math.max(roof.height - 0.9, player.y + 1));
   }
-  const fov = baseFov() + 13 * smooth(0, 1, tube); // the view opens up inside
+  const fov = baseFov() + 13 * smooth(0, 1, tube) + 9 * sea.rush; // the view opens up inside
   if (Math.abs(camera.fov - fov) > 0.05) { camera.fov = fov; camera.updateProjectionMatrix(); }
   // Stay clear of the water, including the face rising beside the lens.
   const clear = Math.max(waveHeight(camTarget.x, camTarget.z, t), waveHeight(camTarget.x - SWELL.nx * 1.6, camTarget.z - SWELL.nz * 1.6, t) - 0.3);
@@ -3358,7 +3896,7 @@ function reset() {
   Object.assign(player, {
     x: 0, z: 0, vx: 0, vz: -15, vy: 0, yaw: 0, turn: 0, steer: 0, tricking: false, spinTime: 0, spins: {}, cover: { wave: null, closed: false, spot: true, time: -9 }, distance: 0, speed: 15, grounded: true, jump: 0,
     airTime: 0, landed: null, balance: 1, white: 0, slope: 0, across: 0, score: 0, tube: 0, inTube: false, wave: null, rides: 0,
-    run: { flips: 0, rolls: 0, combo: 0, barrel: 0, longest: 0, air: 0, top: 0 },
+    run: { flips: 0, rolls: 0, combo: 0, barrel: 0, longest: 0, air: 0, top: 0, turns: 0, coins: 0, powers: 0, dodged: 0 },
   });
   lastType = null;
   resetSwells(0, 0);
@@ -3367,7 +3905,7 @@ function reset() {
   pending = [];
   surfer.position.set(player.x, player.y, player.z);
   surfer.rotation.set(0, 0, 0);
-  obstacles.forEach((o, i) => placeObstacle(o, 45 + i * 8));
+  resetSea();
   sprayLife.fill(0);
   Object.assign(pose, { loop: 0, roll: 0, loopRate: 0, rollRate: 0, twist: 0 });
   menuView.yaw = 0;
@@ -3426,11 +3964,13 @@ function start() {
   $('toast').textContent = '';
 }
 
-function wipeOut(reason = 'You hit a buoy.') {
+function wipeOut(reason = 'You hit a mine.') {
   if (state !== 'playing') return;
-  if (mode === 'surf') { sfx('wipeout'); if (reason === 'You hit a buoy.') sfx('buoy'); }
+  if (mode === 'surf') sfx('wipeout');
   const { distance, total, record, pay } = finishRun();
   setState('over');
+  $('threat').hidden = true;
+  $('ink').style.opacity = 0;
   $('over-reason').textContent = reason;
   $('over-score').textContent = total.toLocaleString();
   $('over-detail').textContent = `${distance} m and ${player.score.toLocaleString()} trick points on ${player.rides} ${player.rides === 1 ? 'wave' : 'waves'}.`;
@@ -3498,7 +4038,7 @@ function pop(el, name = 'pop') { // restarts a CSS animation
 
 // Called at the end of wipeOut(): replays what the run earned instead of only printing it.
 function showPayout(pay) {
-  const slips = pay.quests.map((q) => [`Quest done: ${q.text}`, `+${q.coins}`, '']);
+  const slips = pay.quests.map((q) => [`Quest done: ${q.text}`, `+${q.xp} XP`, '']);
   if (pay.level.level > seen.level) slips.push([`Level ${pay.level.level}: ${pay.level.title}`, '', 'up']);
   $('over-quests').replaceChildren(...slips.map(([text, prize, kind]) => {
     const slip = document.createElement('li'), coins = document.createElement('b');
@@ -3805,7 +4345,7 @@ function fillColors() {
 }
 
 // ----- Shop: tapping an item tries it on; nothing is saved until it is bought.
-const SHELVES = [['board', BOARDS, 'shop-boards'], ['finish', FINISHES, 'shop-finishes'], ['extra', EXTRAS, 'shop-extras'], ['art', ART, 'shop-art']];
+const SHELVES = [['board', BOARDS, 'shop-boards'], ['finish', FINISHES, 'shop-finishes'], ['extra', EXTRAS, 'shop-extras'], ['art', ART, 'shop-art'], ['power', POWERS, 'shop-powers']];
 const shop = { kind: null, item: null, before: null };
 function fillShop() {
   for (const [kind, list, id] of SHELVES) {
@@ -3814,12 +4354,13 @@ function fillShop() {
       if (!item.price) continue;
       const mine = owns(kind, item);
       choice(id, {
-        label: item.name, price: mine ? 'Yours' : item.price, className: `${kind === 'board' ? 'tall' : kind === 'finish' ? 'dot named' : kind === 'art' ? 'chip' : ''} ${mine ? 'mine' : ''}`,
-        content: kind === 'art' ? artChip(item) : kind === 'finish' ? swatch(item.css) : sticker(kind, item),
+        label: item.name, price: mine ? 'Yours' : item.price, className: `${kind === 'board' ? 'tall' : kind === 'finish' ? 'dot named' : kind === 'art' ? 'chip' : kind === 'power' ? 'badge-pick' : ''} ${mine ? 'mine' : ''}`,
+        content: kind === 'power' ? powerBadge(item.id) : kind === 'art' ? artChip(item) : kind === 'finish' ? swatch(item.css) : sticker(kind, item),
         on: () => shop.item === item,
         pick: () => {
           shop.kind = kind;
           shop.item = item;
+          if (kind === 'power') { applyLook({ ...shop.before }, true); return; } // nothing to wear
           applyLook({ ...shop.before, [kind]: item.id }, true);
           if (owns(kind, item)) { applyLook(); shop.before = { ...ride.look }; }
           if (!calm.matches) hop = 1;
@@ -3827,6 +4368,12 @@ function fillShop() {
       });
     }
   }
+}
+function powerBadge(id) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 128;
+  canvas.getContext('2d').drawImage(powerIcon(id), 0, 0);
+  return canvas;
 }
 function leaveShop() {
   if (!shop.before) return;
@@ -3934,20 +4481,20 @@ function refreshMenu() {
   const { item, kind } = shop, selling = page === 'shop' && item && !owns(kind, item), short = selling ? item.price - save.coins : 0;
   $('name').textContent = page === 'shop' ? item?.name ?? 'Surf shop' : rider.hawaiian;
   $('note').textContent = page !== 'shop' ? `${rider.name}. ${rider.note}`
-    : !item ? 'Tap something to try it on. Surfing earns coins.'
-    : selling ? (short > 0 ? `You need ${short.toLocaleString()} more coins.` : item.note ?? 'Looks good on you.') : 'Yours, and you are wearing it.';
+    : !item ? 'Tap something to try it on. Coins float inside barrels.'
+    : selling ? (short > 0 ? `You need ${short.toLocaleString()} more coins.` : item.note ?? 'Looks good on you.') : kind === 'power' ? item.note : 'Yours, and you are wearing it.';
   $('start').textContent = selling ? `Buy for ${item.price}` : 'Paddle out';
   $('start').disabled = short > 0;
 
   if (page === 'quests') {
     $('quest-list').replaceChildren(...save.quests.map((q) => {
-      const { goal, coins, xp, text } = questInfo(q), slip = document.createElement('li'), have = Math.min(q.progress, goal);
+      const { goal, xp, text } = questInfo(q), slip = document.createElement('li'), have = Math.min(q.progress, goal);
       slip.innerHTML = '<p></p><i class="bar"><b></b></i><small></small><small></small>';
       const [title, bar, count, prize] = slip.children;
       title.textContent = text;
       bar.firstChild.style.transform = `scaleX(${have / goal})`;
       count.textContent = `${(Math.floor(have * 10) / 10).toLocaleString()} of ${goal.toLocaleString()}`;
-      prize.textContent = `${coins} coins, ${xp} XP`;
+      prize.textContent = `${xp} XP`;
       return slip;
     }));
     $('big-level').textContent = rank.level;
@@ -4332,7 +4879,7 @@ function updateQuality(ms) {
 // ---------- 21. Reef Rumble ----------
 // A second, roguelike way to play. The water is calm and the board goes where you point it.
 // Sea creatures arrive in sets; clear a set, pick one of three upgrades, and the next set is
-// harder. Nothing carries over to the next run except the coins and XP it paid.
+// harder. Nothing carries over to the next run except the XP it paid.
 let mode = 'surf'; // surf | rogue
 function setMode(next) {
   mode = next;
@@ -4381,19 +4928,8 @@ const rings = []; // splash and swipe marks, built with the models
 const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const rumbleDummy = new THREE.Object3D(), rumbleTint = new THREE.Color();
 
-// ----- Models: each kind of thing is one instanced mesh, so a full set costs a handful of draws.
-function buildRumble() {
-  const r = rumble, group = r.group = new THREE.Group();
-  r.built = true;
-  scene.add(group);
-  const instanced = (source, count, roughness) => {
-    const baked = bake(source, roughness), mesh = new THREE.InstancedMesh(baked.geometry, baked.material, count);
-    for (let i = 0; i < count; i++) mesh.setColorAt(i, rumbleTint.setScalar(1));
-    mesh.count = 0;
-    mesh.frustumCulled = false;
-    group.add(mesh);
-    return mesh;
-  };
+// The animals, also used by surf mode. Each call makes a fresh set, because baking uses them up.
+function foeModels() {
   const up = new THREE.Vector3(0, 1, 0), dir = new THREE.Vector3();
   const brows = (parent, x, y, z, width) => { // a frown reads as "enemy" at a glance
     for (const side of [-1, 1]) {
@@ -4464,7 +5000,23 @@ function buildRumble() {
   }
   eyePair(squid, { x: 0.19, y: 0.14, z: -0.36, r: 0.13, iris: 0xfff6e6, slit: true });
   brows(squid, 0.19, 0.3, -0.42, 0.22);
+  return { urchin, barracuda, squid };
+}
 
+// ----- Models: each kind of thing is one instanced mesh, so a full set costs a handful of draws.
+function buildRumble() {
+  const r = rumble, group = r.group = new THREE.Group();
+  r.built = true;
+  scene.add(group);
+  const instanced = (source, count, roughness) => {
+    const baked = bake(source, roughness), mesh = new THREE.InstancedMesh(baked.geometry, baked.material, count);
+    for (let i = 0; i < count; i++) mesh.setColorAt(i, rumbleTint.setScalar(1));
+    mesh.count = 0;
+    mesh.frustumCulled = false;
+    group.add(mesh);
+    return mesh;
+  };
+  const { urchin, barracuda, squid } = foeModels();
   r.meshes = [instanced(urchin, RUMBLE.foes, 0.45), instanced(barracuda, RUMBLE.foes, 0.3), instanced(squid, RUMBLE.foes, 0.35)];
 
   // Floats around the edge of the reef.
@@ -4526,7 +5078,7 @@ function bankRumble() {
     try { localStorage.setItem('honu-break-best-rumble', total); } catch { /* private browsing */ }
   }
   // Quests read every one of these, so the surf-only numbers are zero rather than missing.
-  const run = { distance: 0, score: 0, flips: 0, rolls: 0, combo: 0, barrel: 0, longest: 0, air: 0, top: 0, waves: 0, runs: 1 };
+  const run = { distance: 0, score: 0, flips: 0, rolls: 0, combo: 0, barrel: 0, longest: 0, air: 0, top: 0, waves: 0, runs: 1 }; // no barrels here, so no coins
   return { distance: 0, total, record, pay: bankRun(total, run) };
 }
 
@@ -5175,6 +5727,9 @@ const EFFECTS = { // each is a list of [sound, start, gain]
   'level-up': [...run('pan', 'G5 G5 G5 C6 E6 G6', 0.11, 0.6), ...['C5', 'E5', 'G5', 'C6'].map((n) => [() => playNote('uke', noteHz(n)), 0.72, 0.5]), [() => conch(262, 1.1), 0.6, 0.3], drum('kick', 0), drum('kick', 0.33), drum('snare', 0.6, 0.5), drum('high', 0.44, 0.5), drum('low', 0.52, 0.5), [() => rattle(0.7, 0.8), 0.66, 0.3], ...run('pan', 'E6 G6 C7', 0.09, 0.45).map(([f, at, g]) => [f, 0.8 + at, g])],
   admin: run('marimba', 'C4 E4 G4 C5 E5 G5 C6', 0.05, 0.6), shoot: [[() => slide(700, 260, 0.1), 0, 0.4], drum('low', 0, 0.5)], swipe: [[() => water2(0.24, 700, 4200, 0.08), 0, 0.9]],
   boom: [drum('kick', 0, 1), [() => water2(0.8, 3800, 300, 0.005), 0, 1.1]], 'enemy-hit': [drum('rim', 0, 0.7), drum('high', 0, 0.4)], 'enemy-die': [[() => slide(300, 1100, 0.14), 0, 0.4], ...run('marimba', 'E5 B5', 0.06, 0.5)],
+  beep: [[() => shape(0.07, (t) => Math.sin(t * TAU * 1250) * 0.5 * Math.exp(-t * 20)), 0, 0.5]], coin: run('pan', 'E6', 0, 0.45), power: [...run('uke', 'C5 E5 G5', 0.05, 0.6), ...run('pan', 'C6 G6', 0.09, 0.5).map(([f, at, g]) => [f, 0.16 + at, g])],
+  shield: [[() => slide(900, 240, 0.18), 0, 0.5], [() => water2(0.3, 3200, 900, 0.01), 0, 0.7]], ink: [[() => water2(0.45, 900, 260, 0.02), 0, 1.1], [() => slide(240, 90, 0.3, 0.4), 0, 0.4]],
+  danger: [[() => conch(131, 0.5), 0, 0.5], [() => conch(139, 0.7), 0.32, 0.55]],
   hurt: [[() => slide(330, 140, 0.25, 0.4), 0, 0.5], drum('low', 0, 0.9)], pickup: run('uke', 'E5 A5', 0.06, 0.7), upgrade: run('pan', 'C5 G5 E6', 0.08, 0.6), 'room-clear': [...run('pan', 'D5 G5 B5 D6', 0.09, 0.6), drum('snare', 0.27, 0.4)], 'rogue-over': [...run('marimba', 'E5 C5 A4 E4', 0.17, 0.7), [() => conch(147, 1.1), 0.5, 0.4]],
 };
 function mixEffect(parts) {
@@ -5341,7 +5896,7 @@ function frame(now) {
     if (state === 'menu') updateMenu(dt);
   }
   updateRider(dt);
-  updateObstacles(time);
+  updateSea(dt, time);
   if (state !== 'menu') {
     updateSpray(dt, time);
     updateWater(time);
@@ -5361,6 +5916,7 @@ setGraphics(startTier(), false);
 cutPaper();
 openMenu();
 // Draw the sea once behind the loading text, so the first ride doesn't start with a hitch.
+buildSea();
 updateWater(0);
 showBeach(false);
 render();
