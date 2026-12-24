@@ -1,0 +1,1135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Surf</title>
+<style>
+  body { margin: 0; overflow: hidden; font-family: system-ui, sans-serif; color: #fff; }
+  #hud { position: fixed; top: 16px; left: 16px; font-size: 20px; }
+  #message { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; font-size: 24px; white-space: pre-line; }
+</style>
+<script type="importmap">
+  { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
+</script>
+</head>
+<body>
+<div id="hud"></div>
+<div id="message">Loading...</div>
+
+<script type="module">
+import * as THREE from 'three';
+
+// ---------- 1. Config ----------
+const CFG = {
+  minSpeed: 10, cruiseSpeed: 18, maxSpeed: 36,
+  slopeAccel: 30, drag: 0.5,
+  turnRate: 1.6, maxYaw: 1.1,
+  jumpSpeed: 9, gravity: 20,
+  waterRadius: 900, waterHorizon: 2600, waterSegments: 320,
+  obstacleCount: 14, hitRadius: 1.4, hitHeight: 1.6,
+};
+
+// ---------- 2. Scene ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.autoClear = false; // render() layers several passes
+renderer.toneMapping = THREE.NeutralToneMapping;
+document.body.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+const backdrop = new THREE.Scene(); // sky and islands: drawn behind everything, infinitely far away
+const horizonColor = new THREE.Color().setRGB(0.80, 0.62, 0.50); // linear RGB
+const sunDir = new THREE.Vector3(-0.36, 0.23, -0.9).normalize();
+scene.fog = new THREE.Fog(horizonColor, 120, 850);
+scene.add(new THREE.HemisphereLight(0xffeedd, 0x3f8a96, 2));
+const sun = new THREE.DirectionalLight(0xffd08a, 3);
+sun.position.copy(sunDir).multiplyScalar(50);
+scene.add(sun);
+
+const camera = new THREE.PerspectiveCamera(65, 1, 0.3, 5000);
+const backdropCamera = camera.clone();
+backdropCamera.position.set(0, 6, 0);
+
+const sceneTarget = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
+const rayTarget = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
+function resize() {
+  renderer.setSize(innerWidth, innerHeight);
+  const size = renderer.getDrawingBufferSize(new THREE.Vector2());
+  sceneTarget.setSize(size.x, size.y);
+  rayTarget.setSize(Math.ceil(size.x / 3), Math.ceil(size.y / 3));
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+resize();
+
+// ---------- 3. Waves, sky and water ----------
+// Single source of truth: the water shader, surfer and obstacles all use this table.
+// angle 0 = rolling straight toward the surfer. Speeds follow deep-water physics.
+const WAVES = [
+  { amp: 0.5,  length: 70,  angle: 0.10 },
+  { amp: 0.35, length: 41,  angle: -0.45 },
+  { amp: 0.22, length: 23,  angle: 0.60 },
+  { amp: 0.12, length: 13,  angle: -0.90 },
+  { amp: 0.07, length: 7.5, angle: 0.30 },
+  { amp: 0.04, length: 4.3, angle: 1.20 },
+].map(({ amp, length, angle }) => {
+  const k = 2 * Math.PI / length;
+  return { amp, kx: k * Math.sin(angle), kz: k * Math.cos(angle), omega: Math.sqrt(9.81 * k) };
+});
+
+// The big surf. It rolls left to right across the course, so riding straight ahead
+// tracks along its face: steer left to climb toward the lip, right to drop down.
+const SWELL = { height: 6, front: 8, back: 24, spacing: 120, speed: 6.3, section: 170, angle: 75 * Math.PI / 180 };
+SWELL.nx = Math.sin(SWELL.angle);  // direction of travel
+SWELL.nz = -Math.cos(SWELL.angle);
+SWELL.px = Math.cos(SWELL.angle);  // along the crest
+SWELL.pz = Math.sin(SWELL.angle);
+let swellOffset = 0; // set in reset() so every run starts on a wave
+
+// u = metres ahead of the nearest crest, breaking = 0 (clean face) to 1 (whitewater).
+// Keep in step with swell() in the shader.
+function swellAt(x, z, t) {
+  const s = SWELL.nx * x + SWELL.nz * z - SWELL.speed * t + swellOffset;
+  const u = s - SWELL.spacing * Math.round(s / SWELL.spacing);
+  const breaking = 0.5 + 0.5 * Math.sin((SWELL.px * x + SWELL.pz * z) * 2 * Math.PI / SWELL.section);
+  const width = u > 0 ? SWELL.front : SWELL.back;
+  return { u, breaking, height: SWELL.height * (1 - 0.25 * breaking) * Math.exp(-((u / width) ** 2)) };
+}
+
+// exp(sin) gives peaked crests and long flat troughs. Keep in step with waves() in the shader.
+function waveHeight(x, z, t) {
+  let h = swellAt(x, z, t).height;
+  for (const w of WAVES) {
+    h += w.amp * (2 * Math.exp(Math.sin(w.kx * x + w.kz * z - w.omega * t) - 1) - 1);
+  }
+  return h;
+}
+
+const NOISE_GLSL = /* glsl */`
+  float hash(vec2 p) {
+    vec3 q = fract(vec3(mod(p, 256.0).xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+  }
+  // Value noise: x = value, yz = gradient.
+  vec3 noise(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    vec2 du = 30.0 * f * f * (f * (f - 2.0) + 1.0);
+    float a = hash(i), b = hash(i + vec2(1, 0)), c = hash(i + vec2(0, 1)), d = hash(i + vec2(1, 1));
+    float e = a - b - c + d;
+    return vec3(a + (b - a) * u.x + (c - a) * u.y + e * u.x * u.y,
+                du * (vec2(b - a, c - a) + e * u.yx));
+  }
+`;
+
+const num = (n) => n.toFixed(6);
+const SWELL_GLSL = /* glsl */`
+  uniform vec3 uSwell; // at the mesh origin: distance past crest, section phase, distance along crest
+  // Returns height; also slope, u and breaking as in swellAt().
+  float swell(vec2 local, out vec2 slope, out float u, out float breaking) {
+    const vec2 n = vec2(${num(SWELL.nx)}, ${num(SWELL.nz)});
+    const vec2 along = vec2(${num(SWELL.px)}, ${num(SWELL.pz)});
+    const float k = ${num(2 * Math.PI / SWELL.section)};
+    float s = uSwell.x + dot(n, local);
+    u = s - ${num(SWELL.spacing)} * floor(s / ${num(SWELL.spacing)} + 0.5);
+    float ph = uSwell.y + k * dot(along, local);
+    breaking = 0.5 + 0.5 * sin(ph);
+    float width = u > 0.0 ? ${num(SWELL.front)} : ${num(SWELL.back)};
+    float bump = ${num(SWELL.height)} * exp(-u * u / (width * width))
+      * (1.0 - smoothstep(350.0, 1000.0, length(local))); // too fine for the mesh far out
+    float size = 1.0 - 0.25 * breaking;
+    slope = n * (-2.0 * u / (width * width)) * bump * size - along * 0.125 * k * cos(ph) * bump;
+    return bump * size;
+  }
+`;
+
+const SKY_GLSL = /* glsl */`
+  uniform vec3 uSunDir;
+  // Golden hour: deep blue overhead, amber around the sun, soft rose opposite.
+  vec3 skyColor(vec3 d) {
+    float y = clamp(d.y, 0.0, 1.0);
+    float sun = max(dot(d, uSunDir), 0.0);
+    float side = dot(normalize(d.xz + 1e-5), normalize(uSunDir.xz)) * 0.5 + 0.5;
+    vec3 low = mix(vec3(0.60, 0.44, 0.56), vec3(0.95, 0.43, 0.15), pow(side, 4.0));
+    vec3 middle = mix(vec3(0.17, 0.44, 0.70), vec3(0.34, 0.44, 0.60), pow(side, 6.0));
+    vec3 c = mix(low, middle, smoothstep(0.0, 0.26, y));
+    c = mix(c, vec3(0.015, 0.11, 0.42), smoothstep(0.12, 0.85, y));
+    return c + vec3(1.0, 0.58, 0.14) * (0.18 * pow(sun, 10.0) + 0.45 * pow(sun, 60.0) + 0.5 * pow(sun, 400.0));
+  }
+`;
+const skyUniforms = { uSunDir: { value: sunDir } };
+
+const sky = new THREE.Mesh(new THREE.SphereGeometry(1000, 32, 24), new THREE.ShaderMaterial({
+  side: THREE.BackSide,
+  depthWrite: false,
+  uniforms: { ...skyUniforms, uTime: { value: 0 } },
+  vertexShader: /* glsl */`
+    varying vec3 vDir;
+    void main() {
+      vDir = position;
+      gl_Position = projectionMatrix * viewMatrix * vec4(position + cameraPosition, 1.0);
+    }
+  `,
+  fragmentShader: /* glsl */`
+    ${SKY_GLSL}
+    ${NOISE_GLSL}
+    uniform float uTime;
+    varying vec3 vDir;
+    float cloud(vec2 p) {
+      float sum = 0.0, weight = 0.5;
+      for (int i = 0; i < 6; i++) {
+        sum += weight * noise(p).x;
+        p = mat2(2.0, 1.0, -1.0, 2.0) * p * 0.9 + 3.7;
+        weight *= 0.5;
+      }
+      return sum;
+    }
+    void main() {
+      vec3 d = normalize(vDir);
+      float toSun = max(dot(d, uSunDir), 0.0);
+      float disc = smoothstep(0.9962, 0.9970, toSun);
+      vec3 color = mix(skyColor(d), mix(vec3(2.2, 1.7, 0.25), vec3(4.5, 4.0, 1.1), smoothstep(0.9966, 0.9998, toSun)), disc);
+      float blocked = 0.0;
+      // Trade-wind cumulus: denser toward the sun means the underside is in shade.
+      if (d.y > 0.005) {
+        vec2 q = d.xz / (d.y + 0.12) * 1.5 + vec2(uTime * 0.006, 0.0) + 40.0;
+        float density = cloud(q);
+        float shade = clamp((cloud(q + normalize(uSunDir.xz) * 0.14) - density) * 3.5 + 0.35, 0.0, 1.0);
+        vec3 lit = mix(mix(vec3(1.0, 0.86, 0.76), vec3(1.25, 0.86, 0.45), pow(toSun, 4.0)), vec3(0.46, 0.42, 0.60), shade);
+        float cover = smoothstep(0.52, 0.68, density) * smoothstep(0.01, 0.12, d.y);
+        // High wispy cirrus, then the cumulus with a burning rim near the sun.
+        float wisps = smoothstep(0.5, 0.85, cloud(q * vec2(0.35, 1.3) + 90.0)) * smoothstep(0.05, 0.3, d.y);
+        color = mix(color, vec3(1.0, 0.72, 0.62), wisps * 0.5);
+        color = mix(color, lit, cover * 0.92);
+        color += vec3(1.6, 0.9, 0.3) * cover * (1.0 - cover) * 2.0 * pow(toSun, 8.0);
+        blocked = cover;
+      }
+      gl_FragColor = vec4(color, blocked); // alpha = how much sunlight is blocked, for the god rays
+    }
+  `,
+}));
+sky.frustumCulled = false;
+sky.renderOrder = -1;
+backdrop.add(sky);
+
+// Grid centred on the surfer: fine up close, coarse toward the horizon.
+const waterGeo = new THREE.PlaneGeometry(2, 2, CFG.waterSegments, CFG.waterSegments).rotateX(-Math.PI / 2);
+{
+  const p = waterGeo.attributes.position;
+  const spread = (u) => u * Math.abs(u) * CFG.waterRadius + u ** 7 * (CFG.waterHorizon - CFG.waterRadius);
+  for (let i = 0; i < p.count; i++) p.setXYZ(i, spread(p.getX(i)), 0, spread(p.getZ(i)));
+}
+
+const waterUniforms = {
+  ...skyUniforms,
+  uWaves: { value: WAVES.map((w) => new THREE.Vector4(w.kx, w.kz, w.amp, 0)) }, // w = phase
+  uSwell: { value: new THREE.Vector3() },
+  uOrigin: { value: new THREE.Vector2() },
+  uTime: { value: 0 },
+};
+const water = new THREE.Mesh(waterGeo, new THREE.ShaderMaterial({
+  uniforms: waterUniforms,
+  vertexShader: /* glsl */`
+    ${SWELL_GLSL}
+    uniform vec4 uWaves[${WAVES.length}];
+    varying vec2 vLocal;
+    varying vec3 vWorld;
+    void main() {
+      vLocal = position.xz;
+      vec2 swellSlope;
+      float u, breaking;
+      float h = swell(vLocal, swellSlope, u, breaking);
+      for (int i = 0; i < ${WAVES.length}; i++) {
+        vec4 w = uWaves[i];
+        h += w.z * (2.0 * exp(sin(dot(w.xy, vLocal) + w.w) - 1.0) - 1.0);
+      }
+      vec4 world = modelMatrix * vec4(position.x, h, position.z, 1.0);
+      vWorld = world.xyz;
+      gl_Position = projectionMatrix * viewMatrix * world;
+    }
+  `,
+  fragmentShader: /* glsl */`
+    ${SKY_GLSL}
+    ${NOISE_GLSL}
+    ${SWELL_GLSL}
+    uniform vec4 uWaves[${WAVES.length}];
+    uniform vec2 uOrigin;
+    uniform float uTime;
+    varying vec2 vLocal;
+    varying vec3 vWorld;
+
+    void main() {
+      vec3 toEye = cameraPosition - vWorld;
+      float dist = length(toEye);
+      vec3 V = toEye / dist;
+      // Metres covered by one pixel; detail finer than this is faded to avoid shimmer.
+      float footprint = max(length(dFdx(vLocal)), length(dFdy(vLocal)));
+
+      // Large waves: exact slope of the displaced surface.
+      vec2 slope;
+      float u, breaking;
+      float face = swell(vLocal, slope, u, breaking) / ${num(SWELL.height)}; // 0 flat water, 1 crest
+      float height = 0.0, maxHeight = 0.0;
+      for (int i = 0; i < ${WAVES.length}; i++) {
+        vec4 w = uWaves[i];
+        float ph = dot(w.xy, vLocal) + w.w;
+        float e = 2.0 * w.z * exp(sin(ph) - 1.0);
+        height += e - w.z;
+        maxHeight += w.z;
+        slope += w.xy * e * cos(ph) * (1.0 - smoothstep(0.25, 0.6, footprint * length(w.xy) / 6.2832));
+      }
+
+      // Small wind ripples: normals only.
+      vec2 p = uOrigin + vLocal;
+      vec2 drift = vec2(0.35, 0.9);
+      float scale = 0.5, strength = 0.13;
+      for (int i = 0; i < 5; i++) {
+        float fade = 1.0 - smoothstep(0.2, 0.7, footprint * scale);
+        slope += noise(p * scale - drift * uTime * sqrt(scale)).yz * strength * fade;
+        drift = vec2(-drift.y, drift.x) * 0.9 + vec2(0.3, 0.5);
+        scale *= 2.0;
+        strength *= 0.8;
+      }
+      vec3 N = normalize(vec3(-slope.x, 1.0, -slope.y));
+
+      // Reflection vs. looking into the water.
+      float facing = max(dot(N, V), 0.0);
+      float fresnel = 0.02 + 0.98 * pow(1.0 - facing, 5.0);
+      fresnel *= mix(1.0, 0.65, smoothstep(20.0, 200.0, dist)); // distant chop is never a mirror
+      fresnel *= mix(1.0, 0.4, smoothstep(200.0, 700.0, dist)); // keep the horizon darker than the sky
+      vec3 R = reflect(-V, N);
+      R.y = abs(R.y);
+      vec3 reflection = skyColor(R);
+
+      // Water body, with sunlight glowing through crests that are lit from behind.
+      float crest = clamp(height / maxHeight * 0.5 + 0.5, 0.0, 1.0);
+      float lagoon = smoothstep(0.3, 0.75, noise(p * 0.03125).x * 0.7 + noise(p * 0.125).x * 0.3);
+      vec3 body = mix(vec3(0.0, 0.10, 0.22), vec3(0.0, 0.32, 0.36), lagoon * 0.8 + crest * 0.2);
+      // Water drawn up the wave face is stretched into streaks and glows with the sun behind it.
+      float streaks = noise(vec2(uSwell.z + dot(vec2(${num(SWELL.px)}, ${num(SWELL.pz)}), vLocal) + slope.x * 0.6, u * 0.125)).x;
+      float front = smoothstep(-2.0, 2.0, u);
+      body = mix(body, vec3(0.0, 0.42, 0.42) * (0.75 + 0.5 * streaks), front * smoothstep(0.05, 0.7, face));
+      body += vec3(0.10, 0.42, 0.30) * front * pow(face, 2.5) * (0.6 + 0.6 * streaks);
+      float backlit = pow(max(dot(-V, normalize(vec3(uSunDir.x, 0.0, uSunDir.z))), 0.0), 3.0);
+      body += vec3(0.02, 0.18, 0.15) * backlit * crest * crest * (0.4 + clamp(length(slope), 0.0, 1.0));
+      vec3 color = mix(body, reflection, fresnel);
+
+      // Sun glitter, broader far away where many facets share a pixel.
+      float gloss = mix(500.0, 90.0, smoothstep(5.0, 150.0, dist));
+      color += vec3(1.0, 0.72, 0.34) * pow(max(dot(R, uSunDir), 0.0), gloss) * gloss * 0.012;
+
+      // Foam on the crests: web-like strands from ridged noise. The integer matrix
+      // rotates each octave (hiding the grid) while keeping the noise tileable.
+      vec2 q = p * 0.5 + slope * 0.5;
+      q += (vec2(noise(q).x, noise(q + 31.0).x) - 0.5) * 1.2;
+      float strands = 0.0, weight = 0.5;
+      for (int i = 0; i < 4; i++) {
+        float fade = 1.0 - smoothstep(0.3, 0.9, footprint * 0.5 * pow(2.236, float(i)));
+        float ridge = 1.0 - abs(noise(q + uTime * 0.08).x * 2.0 - 1.0);
+        strands += weight * mix(0.6, ridge * ridge, fade);
+        q = mat2(2.0, 1.0, -1.0, 2.0) * q;
+        weight *= 0.55;
+      }
+      float cover = smoothstep(0.62, 1.15, crest + (noise(p * 0.125 + 7.0).x - 0.5) * 0.7);
+      // Surf: a feathering lip, whitewater tumbling down breaking sections, lace left behind.
+      float ragged = noise(p * 0.25 + 3.0).x - 0.5;
+      float section = smoothstep(0.55, 0.85, breaking + ragged * 0.4);
+      float lip = smoothstep(0.86, 1.0, exp(-u * u / (u > 0.0 ? 40.0 : 90.0)) + ragged * 0.15);
+      float spill = section * smoothstep(-9.0, -1.0, u) * (1.0 - smoothstep(6.0, 13.0, u + ragged * 9.0));
+      float trail = smoothstep(-45.0, -4.0, u) * (1.0 - smoothstep(-2.0, 1.0, u)) * (0.3 + 0.4 * section);
+      cover = max(cover * 0.7, max(max(lip * 0.9, spill * 1.45), trail));
+      cover *= 1.0 - smoothstep(300.0, 900.0, dist);
+      float foam = smoothstep(0.75 - cover * 0.5, 1.05 - cover * 0.4, strands) * smoothstep(0.0, 0.25, cover);
+      color = mix(color, mix(vec3(0.50, 0.74, 0.80), vec3(0.95, 0.97, 0.96), smoothstep(0.3, 0.8, strands)), foam * 0.92);
+
+      color = mix(color, skyColor(normalize(vec3(-V.x, 0.0, -V.z))), 0.22 * smoothstep(150.0, 2200.0, dist));
+      gl_FragColor = vec4(color, 1.0);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }
+  `,
+}));
+water.frustumCulled = false;
+scene.add(water);
+
+function updateWater(t) {
+  water.position.set(player.x, 0, player.z);
+  // Wrap phases and noise coordinates so precision holds up on long runs.
+  WAVES.forEach((w, i) => {
+    waterUniforms.uWaves.value[i].w = (w.kx * player.x + w.kz * player.z - w.omega * t) % (2 * Math.PI);
+  });
+  waterUniforms.uOrigin.value.set(player.x % 8192, player.z % 8192);
+  const along = SWELL.px * player.x + SWELL.pz * player.z;
+  waterUniforms.uSwell.value.set(
+    swellAt(player.x, player.z, t).u,
+    (along * 2 * Math.PI / SWELL.section) % (2 * Math.PI),
+    along % 256,
+  );
+  sky.material.uniforms.uTime.value = t;
+  waterUniforms.uTime.value = t;
+}
+
+// ---------- 4. Islands ----------
+// Small noise and texture helpers, shared by all the generated models.
+function hash2(x, y) {
+  const h = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+  return h - Math.floor(h);
+}
+function valueNoise(x, y) {
+  const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j;
+  const u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g);
+  return (hash2(i, j) * (1 - u) + hash2(i + 1, j) * u) * (1 - v) + (hash2(i, j + 1) * (1 - u) + hash2(i + 1, j + 1) * u) * v;
+}
+function fbm(x, y) {
+  return valueNoise(x, y) * 0.5 + valueNoise(x * 2.1 + 5, y * 2.1) * 0.27 + valueNoise(x * 4.3, y * 4.3 + 9) * 0.15 + valueNoise(x * 8.7, y * 8.7) * 0.08;
+}
+const clamp01 = (v) => Math.min(Math.max(v, 0), 1);
+const smooth = (a, b, v) => { const t = clamp01((v - a) / (b - a)); return t * t * (3 - 2 * t); };
+const mix3 = (a, b, t) => [0, 1, 2].map((i) => a[i] + (b[i] - a[i]) * t);
+
+// x, z in -1..1. Peaks are [x, z, height in metres, radius, sharpness]; sharpness 0 = sheer-sided rock.
+function islandHeight(def, x, z) {
+  const coast = 0.75 + 0.5 * fbm(x * 1.7 + def.seed, z * 1.7 + def.seed * 3);
+  const r = Math.hypot(x, z) * coast;
+  let y = 15 * (1 - smooth(0.5, 0.78, r)) - 6;
+  for (const [px, pz, height, radius, sharp] of def.peaks) {
+    const d = 1 - Math.hypot(x - px, z - pz) / radius * (0.8 + 0.4 * fbm(x * 4 + def.seed, z * 4));
+    if (d <= 0) continue;
+    const gullies = 1 - Math.abs(fbm(x * 6 + def.seed, z * 6 + 4) * 2 - 1);
+    y += sharp ? height * d ** sharp * (0.65 + 0.45 * gullies) : height * (0.65 * smooth(0, 0.4, d) + 0.35 * smooth(0.1, 1, d)) * (0.7 + 0.45 * gullies);
+  }
+  return y;
+}
+
+function buildIsland(def) {
+  const geo = new THREE.PlaneGeometry(2, 2, 80, 80).rotateX(-Math.PI / 2);
+  const p = geo.attributes.position, colors = [], c = new THREE.Color();
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), z = p.getZ(i);
+    p.setXYZ(i, x * def.width, islandHeight(def, x, z), z * def.depth);
+  }
+  geo.computeVertexNormals();
+  const sand = new THREE.Color(0xf6e2b0), leaf = new THREE.Color(0x5cae3c), jungle = new THREE.Color(0x1a6236), rock = new THREE.Color(0x85786a);
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    c.copy(leaf).lerp(jungle, smooth(0.3, 0.7, fbm(x * 0.06, z * 0.06)));
+    c.lerp(rock, 0.85 * (1 - smooth(0.2, 0.5, geo.attributes.normal.getY(i) + 0.3 * (fbm(x * 0.09, y * 0.09) - 0.5))));
+    c.lerp(sand, 1 - smooth(9.5, 13, y));
+    colors.push(c.r, c.g, c.b);
+  }
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  return geo;
+}
+
+const islandMaterial = (color, options = {}) => new THREE.ShaderMaterial({
+  ...options,
+  uniforms: { ...skyUniforms, uTint: { value: new THREE.Color(color) } },
+  vertexShader: /* glsl */`
+    uniform vec3 uTint;
+    varying vec3 vTint, vNormalW, vWorld;
+    void main() {
+      vTint = uTint;
+      #ifdef USE_COLOR
+        vTint *= color;
+      #endif
+      mat4 m = modelMatrix;
+      #ifdef USE_INSTANCING
+        m = m * instanceMatrix;
+      #endif
+      vNormalW = mat3(m) * normal;
+      vWorld = (m * vec4(position, 1.0)).xyz;
+      gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
+    }
+  `,
+  fragmentShader: /* glsl */`
+    ${SKY_GLSL}
+    varying vec3 vTint, vNormalW, vWorld;
+    void main() {
+      vec3 N = normalize(vNormalW) * (gl_FrontFacing ? 1.0 : -1.0);
+      vec3 light = vec3(0.50, 0.62, 0.62) * (0.7 + 0.3 * N.y) + vec3(1.3, 0.9, 0.5) * max(dot(N, uSunDir), 0.0);
+      vec3 toIsland = vWorld - cameraPosition;
+      float haze = 1.0 - exp(-length(toIsland) / 2600.0);
+      gl_FragColor = vec4(mix(vTint * light, skyColor(normalize(toIsland)), haze), 1.0);
+    }
+  `,
+});
+const islandMat = islandMaterial(0xffffff, { vertexColors: true });
+
+const trunkGeo = new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(
+  new THREE.Vector3(0, -1, 0), new THREE.Vector3(0.4, 7, 0), new THREE.Vector3(3, 12, 0)), 6, 0.32, 5);
+const trunkMat = islandMaterial(0x9a7650);
+const frondGeo = new THREE.BufferGeometry();
+{
+  const pos = [], index = [], fronds = 10, steps = 5;
+  for (let f = 0; f < fronds; f++) {
+    const a = f / fronds * Math.PI * 2, reach = 5.5 + (f % 3) * 0.7;
+    for (let s = 0; s <= steps; s++) {
+      const u = s / steps, out = u * reach, y = 12 + 2.4 * u - 5 * u * u, half = 0.75 * Math.sin(Math.PI * (0.12 + 0.88 * u));
+      for (const side of [-1, 0, 1]) {
+        pos.push(3 + Math.cos(a) * out - Math.sin(a) * half * side, y - Math.abs(side) * 0.35, Math.sin(a) * out + Math.cos(a) * half * side);
+      }
+      if (s < steps) {
+        const b = (f * (steps + 1) + s) * 3;
+        for (const o of [b, b + 1]) index.push(o, o + 1, o + 3, o + 1, o + 4, o + 3);
+      }
+    }
+  }
+  frondGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  frondGeo.setIndex(index);
+  frondGeo.computeVertexNormals();
+}
+const frondMat = islandMaterial(0x3f9e35, { side: THREE.DoubleSide });
+
+// Fixed picture on the horizon: bearing in degrees (0 = straight ahead, + = right), sizes in metres.
+// The backdrop camera only ever rotates, so these can never get closer or slide around.
+// The game's own sea is drawn over them, so the horizon always cuts across their base.
+[
+  // twin-peaked volcano
+  { bearing: 25, distance: 900, width: 230, depth: 170, seed: 1, palms: 34, peaks: [[-0.2, 0, 105, 0.6, 1.5], [0.22, 0.05, 70, 0.45, 1.4]] },
+  // low sandy cay
+  { bearing: 4, distance: 640, width: 60, depth: 40, seed: 2, palms: 13, peaks: [[0, 0, 9, 0.7, 0.6]] },
+  // long mountain ridge under the sun
+  { bearing: -13, distance: 1400, width: 330, depth: 150, seed: 3, palms: 20, peaks: [[-0.4, 0, 70, 0.42, 1.2], [-0.08, 0, 115, 0.48, 1.3], [0.32, 0, 60, 0.42, 1.1]] },
+  // sheer limestone towers
+  { bearing: -47, distance: 800, width: 130, depth: 110, seed: 4, palms: 12, peaks: [[-0.3, 0, 85, 0.26, 0], [0.12, 0.1, 120, 0.3, 0], [0.42, -0.1, 45, 0.17, 0]] },
+  // broad jungle dome
+  { bearing: 55, distance: 760, width: 170, depth: 150, seed: 5, palms: 40, peaks: [[0.05, 0, 48, 0.8, 0.8]] },
+  // lone spire
+  { bearing: 80, distance: 1000, width: 90, depth: 90, seed: 6, palms: 8, peaks: [[0, 0, 125, 0.55, 0], [0.4, 0.1, 40, 0.3, 0]] },
+  // one great cone
+  { bearing: 130, distance: 1300, width: 380, depth: 300, seed: 7, palms: 30, peaks: [[0, 0, 210, 0.75, 1.7]] },
+  // pair of hills
+  { bearing: -92, distance: 850, width: 210, depth: 130, seed: 8, palms: 30, peaks: [[-0.32, 0, 38, 0.38, 0.9], [0.3, 0, 62, 0.4, 1.1]] },
+  // second cay
+  { bearing: -140, distance: 700, width: 95, depth: 50, seed: 9, palms: 22, peaks: [[0.2, 0, 10, 0.4, 1]] },
+].forEach((def) => {
+  const group = new THREE.Group();
+  const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, def.palms);
+  const crowns = new THREE.InstancedMesh(frondGeo, frondMat, def.palms);
+  const dummy = new THREE.Object3D();
+  for (let n = 0; n < def.palms; n++) {
+    let x = 0, z = 0, y = 0;
+    for (let tries = 0; tries < 60; tries++) { // look for a spot on the low, green shoreline
+      x = Math.random() * 1.8 - 0.9; z = Math.random() * 1.8 - 0.9;
+      y = islandHeight(def, x, z);
+      if (y > 7.5 && y < 20) break;
+    }
+    dummy.position.set(x * def.width, y, z * def.depth);
+    dummy.rotation.y = Math.random() * Math.PI * 2;
+    dummy.scale.setScalar(0.8 + Math.random() * 0.8);
+    dummy.updateMatrix();
+    trunks.setMatrixAt(n, dummy.matrix);
+    crowns.setMatrixAt(n, dummy.matrix);
+  }
+  group.add(new THREE.Mesh(buildIsland(def), islandMat), trunks, crowns);
+  const a = def.bearing * Math.PI / 180;
+  group.position.set(Math.sin(a) * def.distance, 0, -Math.cos(a) * def.distance);
+  group.rotation.y = -a; // broad side toward the surfer
+  backdrop.add(group);
+});
+
+// ---------- 5. Spray ----------
+const SPRAY = 700;
+const sprayPos = new Float32Array(SPRAY * 3), sprayVel = new Float32Array(SPRAY * 3), sprayLife = new Float32Array(SPRAY);
+const sprayGeo = new THREE.BufferGeometry();
+sprayGeo.setAttribute('position', new THREE.BufferAttribute(sprayPos, 3));
+sprayGeo.setAttribute('life', new THREE.BufferAttribute(sprayLife, 1));
+const spray = new THREE.Points(sprayGeo, new THREE.ShaderMaterial({
+  transparent: true,
+  depthWrite: false,
+  vertexShader: /* glsl */`
+    attribute float life;
+    varying float vLife;
+    void main() {
+      vLife = life;
+      vec4 mv = viewMatrix * vec4(position, 1.0);
+      gl_Position = projectionMatrix * mv;
+      gl_PointSize = life > 0.0 ? clamp((1.3 - life) * 420.0 / -mv.z, 1.0, 60.0) : 0.0;
+    }
+  `,
+  fragmentShader: /* glsl */`
+    varying float vLife;
+    void main() {
+      float a = (1.0 - smoothstep(0.1, 0.5, length(gl_PointCoord - 0.5))) * clamp(vLife, 0.0, 1.0) * 0.4;
+      if (a < 0.01) discard;
+      gl_FragColor = vec4(vec3(0.95, 0.98, 1.0), a);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }
+  `,
+}));
+spray.frustumCulled = false;
+scene.add(spray);
+
+let nextSpray = 0;
+function emitSpray(x, y, z, vx, vy, vz) {
+  const i = nextSpray, j = i * 3;
+  nextSpray = (nextSpray + 1) % SPRAY;
+  sprayPos[j] = x; sprayPos[j + 1] = y; sprayPos[j + 2] = z;
+  sprayVel[j] = vx; sprayVel[j + 1] = vy; sprayVel[j + 2] = vz;
+  sprayLife[i] = 1;
+}
+
+function updateSpray(dt, t) {
+  const jitter = (n) => (Math.random() - 0.5) * n;
+  const count = (rate) => Math.floor(rate * dt + Math.random());
+
+  // Mist blown off the lip of the nearest wave, heaviest where it is breaking.
+  for (let n = count(350); n > 0; n--) {
+    const along = 25 - Math.random() * 130;
+    let x = player.x + SWELL.px * along, z = player.z + SWELL.pz * along;
+    const { u, breaking } = swellAt(x, z, t);
+    if (Math.random() > 0.15 + breaking) continue;
+    x -= SWELL.nx * u; z -= SWELL.nz * u;
+    emitSpray(x, waveHeight(x, z, t), z, SWELL.nx * SWELL.speed * 0.6 + jitter(2), 2 + Math.random() * 3, jitter(2));
+  }
+
+  // Rooster tail from the board, bigger in a hard carve.
+  if (state === 'playing' && player.grounded) {
+    const dx = Math.sin(player.yaw), dz = -Math.cos(player.yaw), carve = Math.abs(surfer.rotation.z);
+    for (let n = count(40 + 160 * Math.min(carve, 1)); n > 0; n--) {
+      emitSpray(player.x - dx * 1.2 + jitter(0.5), player.y + 0.1, player.z - dz * 1.2 + jitter(0.5),
+        dx * player.speed * 0.5 + jitter(3), 1.5 + Math.random() * 3, dz * player.speed * 0.5 + jitter(3));
+    }
+  }
+
+  for (let i = 0, j = 0; i < SPRAY; i++, j += 3) {
+    if (sprayLife[i] <= 0) continue;
+    sprayLife[i] -= dt * 1.1;
+    sprayVel[j + 1] -= 7 * dt;
+    for (let k = 0; k < 3; k++) sprayPos[j + k] += sprayVel[j + k] * dt;
+  }
+  sprayGeo.attributes.position.needsUpdate = true;
+  sprayGeo.attributes.life.needsUpdate = true;
+}
+
+// ---------- 6. Sunlit motes ----------
+const moteGeo = new THREE.BufferGeometry();
+moteGeo.setAttribute('position', new THREE.Float32BufferAttribute(Array.from({ length: 450 * 3 }, () => Math.random() * 36), 3));
+const motes = new THREE.Points(moteGeo, new THREE.ShaderMaterial({
+  transparent: true,
+  depthWrite: false,
+  blending: THREE.AdditiveBlending,
+  uniforms: { ...skyUniforms, uTime: waterUniforms.uTime },
+  vertexShader: /* glsl */`
+    uniform float uTime;
+    uniform vec3 uSunDir;
+    varying float vGlow;
+    void main() {
+      // One box of motes, wrapped endlessly around the camera.
+      vec3 drift = vec3(0.8, 0.25, 0.3) * uTime + 0.8 * sin(uTime * 0.7 + position.yzx);
+      vec3 p = mod(position + drift - cameraPosition, 36.0) - 18.0;
+      float dist = length(p);
+      float towardSun = max(dot(p / dist, uSunDir), 0.0);
+      float twinkle = 0.55 + 0.45 * sin(uTime * 3.0 + position.x * 9.0);
+      vGlow = twinkle * (0.5 + 0.9 * pow(towardSun, 3.0)) * smoothstep(1.5, 4.0, dist) * (1.0 - smoothstep(13.0, 18.0, dist));
+      vec4 mv = viewMatrix * vec4(p + cameraPosition, 1.0);
+      gl_Position = projectionMatrix * mv;
+      gl_PointSize = clamp(130.0 / -mv.z, 4.0, 26.0);
+    }
+  `,
+  fragmentShader: /* glsl */`
+    varying float vGlow;
+    void main() {
+      float r = length(gl_PointCoord - 0.5) * 2.0;
+      float a = (exp(-r * r * 5.0) + exp(-r * r * 40.0)) * (1.0 - smoothstep(0.7, 1.0, r)) * vGlow;
+      gl_FragColor = vec4(2.6, 1.7, 0.5, a);
+    }
+  `,
+}));
+motes.frustumCulled = false;
+scene.add(motes);
+
+// ---------- 7. God rays and final image ----------
+// The sky writes alpha 0 where the sun shines through; clouds, islands, waves and
+// the surfer write 1. Smearing that mask away from the sun makes the light shafts.
+const QUAD_VERTEX = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
+function fullscreenPass(uniforms, fragmentShader) {
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+    uniforms, vertexShader: QUAD_VERTEX, fragmentShader, depthTest: false, depthWrite: false,
+  }));
+  quad.frustumCulled = false;
+  return new THREE.Scene().add(quad);
+}
+
+const rayUniforms = {
+  uScene: { value: sceneTarget.texture },
+  uRays: { value: rayTarget.texture },
+  uSun: { value: new THREE.Vector2() },
+  uAspect: { value: 1 },
+  uStrength: { value: 0 },
+  uTime: waterUniforms.uTime,
+};
+const rayPass = fullscreenPass(rayUniforms, /* glsl */`
+  ${NOISE_GLSL}
+  uniform sampler2D uScene;
+  uniform vec2 uSun;
+  uniform float uAspect, uTime;
+  varying vec2 vUv;
+  void main() {
+    const int STEPS = 48;
+    vec2 stride = (uSun - vUv) * 0.95 / float(STEPS);
+    float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+    vec2 uv = vUv + stride * jitter;
+    float light = 0.0;
+    for (int i = 0; i < STEPS; i++) {
+      vec2 d = (uv - uSun) * vec2(uAspect, 1.0);
+      light += (1.0 - texture2D(uScene, clamp(uv, 0.0, 1.0)).a) * exp(-dot(d, d) * 9.0);
+      uv += stride;
+    }
+    // Uneven, slowly shifting beams fanned around the sun.
+    vec2 d = (vUv - uSun) * vec2(uAspect, 1.0);
+    float r = length(d);
+    vec2 dir = d / max(r, 0.001);
+    float beams = noise(dir * 7.0 + 20.0 + uTime * 0.05).x * 0.6 + noise(dir * 17.0 + 60.0 - uTime * 0.08).x * 0.4;
+    beams = mix(0.6, smoothstep(0.25, 0.75, beams) * 1.3, smoothstep(0.03, 0.25, r));
+    gl_FragColor = vec4(vec3(light / float(STEPS) * beams * exp(-r * 1.1) * mix(0.35, 1.0, smoothstep(0.05, 0.4, r))), 1.0);
+  }
+`);
+const finalPass = fullscreenPass(rayUniforms, /* glsl */`
+  uniform sampler2D uScene, uRays;
+  uniform vec2 uSun;
+  uniform float uStrength;
+  varying vec2 vUv;
+  void main() {
+    float rays = 0.0; // short blur along the beam hides the sampling grain
+    for (int i = 0; i < 8; i++) rays += texture2D(uRays, vUv + (uSun - vUv) * float(i) * 0.003).r / 8.0;
+    vec3 color = texture2D(uScene, vUv).rgb + vec3(1.0, 0.58, 0.16) * rays * uStrength;
+    gl_FragColor = vec4(color, 1.0);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }
+`);
+
+const sunPoint = new THREE.Vector3(), viewDir = new THREE.Vector3();
+function render() {
+  // Rotation only: the backdrop camera never travels.
+  backdropCamera.quaternion.copy(camera.quaternion);
+  backdropCamera.aspect = camera.aspect;
+  backdropCamera.updateProjectionMatrix();
+  backdropCamera.updateMatrixWorld();
+  sunPoint.copy(sunDir).multiplyScalar(1000).add(backdropCamera.position).project(backdropCamera);
+  rayUniforms.uSun.value.set(sunPoint.x * 0.5 + 0.5, sunPoint.y * 0.5 + 0.5);
+  rayUniforms.uAspect.value = camera.aspect;
+  rayUniforms.uStrength.value = 0.85 * THREE.MathUtils.smoothstep(backdropCamera.getWorldDirection(viewDir).dot(sunDir), 0.2, 0.6);
+
+  renderer.setRenderTarget(sceneTarget);
+  renderer.clear();
+  renderer.render(backdrop, backdropCamera);
+  renderer.clearDepth();
+  renderer.render(scene, camera);
+  renderer.setRenderTarget(rayTarget);
+  renderer.render(rayPass, camera);
+  renderer.setRenderTarget(null);
+  renderer.render(finalPass, camera);
+}
+
+// ---------- 8. Sea turtle ----------
+// surfer = position and lean on the water; turtle = the body inside it, which flips.
+const surfer = new THREE.Group();
+surfer.rotation.order = 'YXZ';
+const turtle = new THREE.Group();
+surfer.add(turtle);
+scene.add(surfer);
+
+// Draws cells around seed points (scutes, skin scales). shade() returns [r, g, b, bump], 0-255.
+function cellTexture(size, seeds, wrap, shade) {
+  const color = new Uint8Array(size * size * 4), bump = new Uint8Array(size * size * 4);
+  for (let py = 0, o = 0; py < size; py++) {
+    for (let px = 0; px < size; px++, o += 4) {
+      const x = (px + 0.5) / size, y = (py + 0.5) / size;
+      let d1 = 9, d2 = 9, cell = 0, cx = 0, cy = 0;
+      for (let s = 0; s < seeds.length; s++) {
+        let dx = x - seeds[s][0], dy = y - seeds[s][1];
+        if (wrap) { dx -= Math.round(dx); dy -= Math.round(dy); }
+        const d = Math.hypot(dx, dy);
+        if (d < d1) { d2 = d1; d1 = d; cell = s; cx = dx; cy = dy; } else if (d < d2) d2 = d;
+      }
+      const [r, g, b, h] = shade(d2 - d1, d1, cell, cx, cy, x, y);
+      color.set([r, g, b, 255], o);
+      bump.set([h, h, h, 255], o);
+    }
+  }
+  const [map, bumpMap] = [color, bump].map((data) => {
+    const tex = new THREE.DataTexture(data, size, size);
+    tex.magFilter = THREE.LinearFilter;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.generateMipmaps = true;
+    tex.anisotropy = 8;
+    if (wrap) tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.needsUpdate = true;
+    return tex;
+  });
+  map.colorSpace = THREE.SRGBColorSpace;
+  return { map, bumpMap };
+}
+
+// Real sea turtle scute layout: 5 down the spine, 4 pairs beside them, small ones round the rim.
+const scutes = [-0.74, -0.38, 0, 0.38, 0.72].map((z) => [0, z]);
+for (const z of [-0.53, -0.18, 0.2, 0.54]) scutes.push([0.52, z], [-0.52, z]);
+for (let i = 0; i < 25; i++) {
+  const a = (i + 0.5) / 25 * Math.PI * 2;
+  scutes.push([Math.sin(a) * 0.97, -Math.cos(a) * 0.97]);
+}
+const shellMat = new THREE.MeshStandardMaterial({
+  ...cellTexture(512, scutes.map(([x, z]) => [x * 0.5 + 0.5, z * 0.5 + 0.5]), false, (edge, d, cell, dx, dy) => {
+    const rays = valueNoise(Math.atan2(dy, dx) * 5 + cell * 13, d * 9 + cell); // amber streaks fanning from each scute
+    const fine = valueNoise(Math.atan2(dy, dx) * 14 + cell * 7, d * 20);
+    let c = mix3([58, 38, 18], [196, 128, 48], smooth(0.35, 0.75, rays * 0.65 + fine * 0.35));
+    c = mix3(c, [74, 66, 34], 0.35 * hash2(cell, 3));
+    const seam = 1 - smooth(0.004, 0.016, edge);
+    c = mix3(c, [226, 196, 130], (1 - smooth(0.012, 0.03, edge)) * 0.55);
+    c = mix3(c, [34, 24, 14], seam);
+    return [...c, 200 - 130 * (1 - smooth(0.0, 0.035, edge)) + 14 * Math.sin(edge * 260) + fine * 20];
+  }),
+  bumpScale: 3, roughness: 0.38,
+});
+const skin = cellTexture(256, Array.from({ length: 100 }, (_, i) => [(i % 10 + 0.8 * hash2(i, 1)) / 10, (Math.floor(i / 10) + 0.8 * hash2(i, 2)) / 10]), true, (edge, d, cell) => {
+  const plate = mix3([62, 58, 36], [104, 92, 54], hash2(cell, 5));
+  const line = 1 - smooth(0.008, 0.026, edge);
+  return [...mix3(plate, [214, 200, 154], line), 190 - 120 * line];
+});
+const skinMat = new THREE.MeshStandardMaterial({ ...skin, bumpScale: 1.5, roughness: 0.5 });
+const headMat = new THREE.MeshStandardMaterial({ ...skin, bumpScale: 1.5, roughness: 0.45, vertexColors: true });
+const bellyMat = new THREE.MeshStandardMaterial({ color: 0xe9d9a4, roughness: 0.6 });
+
+function shellHalf(top) {
+  const rings = 26, segs = 64, pos = [], uv = [], index = [];
+  for (let i = 0; i <= rings; i++) {
+    const r = i / rings;
+    for (let j = 0; j <= segs; j++) {
+      const a = j / segs * Math.PI * 2, x = Math.sin(a) * r, z = -Math.cos(a) * r;
+      const taper = 1 - 0.13 * z - 0.16 * Math.max(z, 0) ** 2; // broad shoulders, narrow tail
+      const y = top
+        ? 0.33 * (1 - r ** 2.3) ** 0.72 * (1 - 0.18 * z) + 0.022 * Math.exp(-((x / 0.07) ** 2)) * (1 - r)
+        : -0.15 * (1 - r ** 3) ** 0.6;
+      pos.push(x * 0.56 * taper, y, z * 0.74);
+      uv.push(x * 0.5 + 0.5, z * 0.5 + 0.5);
+      if (i < rings && j < segs) {
+        const v = i * (segs + 1) + j, w = v + segs + 1;
+        if (top) index.push(v, v + 1, w, v + 1, w + 1, w);
+        else index.push(v, w, v + 1, v + 1, w, w + 1);
+      }
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.setIndex(index);
+  geo.computeVertexNormals();
+  return geo;
+}
+turtle.add(new THREE.Mesh(shellHalf(true), shellMat), new THREE.Mesh(shellHalf(false), bellyMat));
+
+// Head: a sphere pushed into a blunt skull with a horn-coloured beak. Nose points to -z.
+const head = new THREE.Group();
+head.position.set(0, 0.07, -0.66);
+{
+  const geo = new THREE.SphereGeometry(1, 36, 28);
+  const p = geo.attributes.position, uv = geo.attributes.uv, colors = [];
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), f = Math.max(0, -z);
+    const beak = smooth(0.8, 0.93, f), mouth = Math.exp(-(((y + 0.22) / 0.05) ** 2)) * smooth(0.35, 0.6, f);
+    p.setXYZ(i, x * 0.155 * (1 - 0.32 * f * f) * (1 - 0.05 * mouth), y * 0.145 * (1 - 0.2 * f * f) - 0.025 * f * f + 0.02 * (1 - f), z * 0.215 - 0.24);
+    uv.setXY(i, uv.getX(i) * 3, uv.getY(i) * 1.6);
+    const shade = (1 - 0.75 * mouth) * (y < -0.25 ? 1.7 : 1);
+    colors.push(shade * (1 + 0.9 * beak), shade * (1 + 0.6 * beak), shade * (1 + 0.1 * beak));
+  }
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geo.computeVertexNormals();
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.19, 0.42, 20, 1, true).rotateX(-Math.PI / 2), skinMat);
+  neck.position.set(0, 0, -0.02);
+  head.add(new THREE.Mesh(geo, headMat), neck);
+  const eyeGeo = new THREE.SphereGeometry(0.034, 16, 12), lidGeo = new THREE.SphereGeometry(0.043, 16, 12);
+  const eyeMat = new THREE.MeshStandardMaterial({ color: 0x0b0806, roughness: 0.05 });
+  for (const side of [-1, 1]) {
+    const eye = new THREE.Mesh(eyeGeo, eyeMat), lid = new THREE.Mesh(lidGeo, skinMat);
+    eye.position.set(side * 0.118, 0.045, -0.335);
+    lid.position.set(side * 0.106, 0.052, -0.328);
+    head.add(eye, lid);
+  }
+}
+turtle.add(head);
+const tail = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.26, 12).rotateX(Math.PI / 2), skinMat);
+tail.position.set(0, -0.03, 0.78);
+turtle.add(tail);
+
+// Flippers are re-shaped every frame, so they flex along their length like the real thing.
+const FLIP_N = 16, FLIP_M = 12;
+function makeFlipper(side, front) {
+  const uv = [], index = [], cols = FLIP_M + 1, len = front ? 1.02 : 0.5;
+  for (let i = 0; i <= FLIP_N; i++) {
+    for (let j = 0; j <= FLIP_M; j++) {
+      uv.push(i / FLIP_N * len * 1.6, j / FLIP_M);
+      if (i < FLIP_N && j < FLIP_M) {
+        const v = i * cols + j, w = v + cols;
+        if (side > 0) index.push(v, w, v + 1, v + 1, w, w + 1);
+        else index.push(v, v + 1, w, v + 1, w + 1, w);
+      }
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array((FLIP_N + 1) * cols * 3), 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.setIndex(index);
+  const mesh = new THREE.Mesh(geo, skinMat);
+  mesh.frustumCulled = false;
+  mesh.position.set(side * (front ? 0.36 : 0.26), front ? -0.01 : -0.05, front ? -0.42 : 0.52);
+  turtle.add(mesh);
+  return { mesh, side, front, len, chord: front ? 0.17 : 0.13, thick: front ? 0.05 : 0.035, sweep: front ? 1.15 : 0.4 };
+}
+// flap lifts the tip, twist pitches the blade, yaw swings it backward (all radians).
+function poseFlipper(f, flap, twist, yaw) {
+  const p = f.mesh.geometry.attributes.position, along = (i) => 1 - (1 - i / FLIP_N) ** 1.8; // rows bunch up to round off the tip
+  let x = 0, y = 0, z = 0, v = 0;
+  for (let i = 0; i <= FLIP_N; i++) {
+    const t = along(i), step = i ? (t - along(i - 1)) * f.len : 0, lift = flap * (0.5 + 0.9 * t), back = yaw + f.sweep * t * t, tw = twist * (0.2 + 0.8 * t);
+    x += Math.cos(lift) * Math.cos(back) * step;
+    y += Math.sin(lift) * step;
+    z += Math.cos(lift) * Math.sin(back) * step;
+    const width = f.front ? (0.72 + 1.1 * t * (1 - t)) * Math.sqrt(1 - t ** 3) : (0.6 + 0.9 * t) * Math.sqrt(1 - t ** 5);
+    const chord = f.chord * width + 0.004, thick = f.thick * (1 - 0.8 * t) + 0.004;
+    for (let j = 0; j <= FLIP_M; j++, v++) {
+      const a = j / FLIP_M * Math.PI * 2, c = Math.cos(a) * chord, h = Math.sin(a) * thick;
+      p.setXYZ(v,
+        f.side * (x - Math.sin(back) * c * Math.cos(tw) - Math.sin(lift) * h),
+        y + c * Math.sin(tw) + h * Math.cos(lift),
+        z + Math.cos(back) * c * Math.cos(tw));
+    }
+  }
+  p.needsUpdate = true;
+  f.mesh.geometry.computeVertexNormals();
+}
+const flippers = [makeFlipper(1, true), makeFlipper(-1, true), makeFlipper(1, false), makeFlipper(-1, false)];
+turtle.scale.setScalar(1.3);
+
+const pose = { phase: 0, effort: 0.4, steer: 0, air: 0, capsize: 0, flip: 1, flipSpin: 0 };
+function startFlip(steer) { // straight = backflip, steering = barrel roll that way
+  pose.flip = 0;
+  pose.flipSpin = steer;
+}
+
+function updateTurtle(dt) {
+  const playing = state === 'playing', air = playing && !player.grounded;
+  const ease = 1 - Math.exp(-7 * dt);
+  pose.steer += ((playing ? player.steer : 0) - pose.steer) * ease;
+  pose.air += ((air ? 1 : 0) - pose.air) * ease;
+  pose.effort += ((state === 'over' ? 0.2 : air ? 1 : 0.4 + 0.4 * Math.abs(pose.steer)) - pose.effort) * ease;
+  pose.capsize += ((state === 'over' ? 1 : 0) - pose.capsize) * ease * 0.6;
+  pose.phase += dt * (air ? 11 : state === 'over' ? 3 : 2.5 + player.speed * 0.1);
+
+  // Finish the flip quickly if the water arrives early.
+  if (pose.flip < 1) pose.flip = Math.min(1, pose.flip + dt / (air ? 0.75 : 0.25));
+  const spin = pose.flip < 1 ? smooth(0, 1, pose.flip) * Math.PI * 2 : 0;
+  turtle.rotation.x = pose.flipSpin ? 0 : spin;
+  turtle.rotation.z = -pose.flipSpin * spin + pose.capsize * Math.PI; // belly-up after a wipeout
+  turtle.position.y = 0.2 + 0.03 * Math.sin(pose.phase * 0.5) + 0.25 * pose.air;
+
+  const { phase, effort, steer } = pose;
+  head.rotation.set(0.08 * Math.sin(phase * 0.5) + 0.28 + 0.1 * pose.air, -steer * 0.5, -steer * 0.15);
+  tail.rotation.y = steer * 0.4 + 0.1 * Math.sin(phase);
+  for (const f of flippers) {
+    if (f.front) { // wing-like power stroke; the inside flipper digs in on a turn
+      poseFlipper(f,
+        0.1 + 0.2 * pose.air + Math.sin(phase) * 0.62 * effort - f.side * steer * 0.4,
+        Math.cos(phase) * 0.6 * effort + f.side * steer * 0.25,
+        0.05 + 0.3 * Math.sin(phase + 0.9) * effort + f.side * steer * 0.2);
+    } else { // rear pair steers like a rudder
+      poseFlipper(f, -0.05 + 0.25 * Math.sin(phase * 0.8 + f.side * 1.2) * effort, 0.2 * Math.cos(phase * 0.8), 0.85 - f.side * steer * 0.35);
+    }
+  }
+}
+
+const player = {};
+
+function updatePlayer(dt, t) {
+  const steer = (keys.has('ArrowRight') || keys.has('KeyD')) - (keys.has('ArrowLeft') || keys.has('KeyA'));
+  player.steer = steer;
+  player.yaw = THREE.MathUtils.clamp(player.yaw + steer * CFG.turnRate * dt, -CFG.maxYaw, CFG.maxYaw);
+  const dx = Math.sin(player.yaw), dz = -Math.cos(player.yaw);
+
+  // Riding downhill gains speed, uphill loses it.
+  const slope = waveHeight(player.x + dx, player.z + dz, t) - waveHeight(player.x, player.z, t);
+  if (player.grounded) {
+    player.speed += (-slope * CFG.slopeAccel + (CFG.cruiseSpeed - player.speed) * CFG.drag) * dt;
+    player.speed = THREE.MathUtils.clamp(player.speed, CFG.minSpeed, CFG.maxSpeed);
+  }
+  player.x += dx * player.speed * dt;
+  player.z += dz * player.speed * dt;
+
+  const surface = waveHeight(player.x, player.z, t);
+  const across = waveHeight(player.x - dz, player.z + dx, t) - surface; // rise toward the board's right
+  if (player.grounded && keys.has('Space')) {
+    player.grounded = false;
+    player.vy = CFG.jumpSpeed;
+    startFlip(steer);
+  }
+  if (player.grounded) {
+    player.y = surface;
+  } else {
+    player.vy -= CFG.gravity * dt;
+    player.y += player.vy * dt;
+    if (player.y <= surface) { player.y = surface; player.grounded = true; }
+  }
+
+  const ease = 1 - Math.exp(-8 * dt);
+  surfer.position.set(player.x, player.y, player.z);
+  surfer.rotation.y = -player.yaw;
+  surfer.rotation.x += ((player.grounded ? Math.atan(slope) : 0.15) - surfer.rotation.x) * ease;
+  surfer.rotation.z += ((player.grounded ? Math.atan(across) * 0.8 : 0) - steer * 0.45 - surfer.rotation.z) * ease;
+}
+
+// ---------- 9. Obstacles ----------
+// Spiked steel floats: chipped orange paint, rust, and algae and barnacles at the waterline.
+const paintMap = cellTexture(256, [[0, 0]], true, (e, d, cell, dx, dy, x, y) => {
+  // Fold u so the texture meets itself at the sphere's seam.
+  const u = Math.abs(x * 2 - 1) * 6, rust = fbm(u + 3, y * 7), grit = fbm(u * 6, y * 40);
+  let c = mix3([226, 84, 26], [196, 62, 20], grit);
+  const chipped = smooth(0.5, 0.58, rust + grit * 0.12);
+  c = mix3(c, mix3([92, 44, 22], [140, 74, 36], grit), chipped);
+  const slime = 1 - smooth(0.4, 0.5, y + (rust - 0.5) * 0.2);
+  c = mix3(c, mix3([32, 52, 26], [84, 104, 48], grit), slime);
+  return [...c, 170 - 90 * chipped + grit * 60];
+});
+const floatMat = new THREE.MeshStandardMaterial({ ...paintMap, bumpScale: 3, roughness: 0.55, metalness: 0.15 });
+const steelMat = new THREE.MeshStandardMaterial({ color: 0x6d625a, roughness: 0.4, metalness: 0.55 });
+const barnacleMat = new THREE.MeshStandardMaterial({ color: 0xd9d2bd, roughness: 1 });
+const floatGeo = new THREE.SphereGeometry(0.78, 40, 28);
+const seamGeo = new THREE.TorusGeometry(0.785, 0.035, 8, 48).rotateX(Math.PI / 2);
+const ringGeo = new THREE.TorusGeometry(0.14, 0.03, 8, 20);
+// Spike: flared collar, straight shank, sharp tip.
+const spikeGeo = new THREE.LatheGeometry([[0.15, -0.05], [0.14, 0.03], [0.075, 0.07], [0.06, 0.26], [0, 0.56]].map(([r, y]) => new THREE.Vector2(r, y)), 12);
+const barnacleGeo = new THREE.CylinderGeometry(0.018, 0.045, 0.05, 7);
+
+function makeObstacle() {
+  const group = new THREE.Group(), dummy = new THREE.Object3D(), up = new THREE.Vector3(0, 1, 0), dir = new THREE.Vector3();
+  const stud = (mesh, n, y, a) => {
+    dir.set(Math.cos(a) * Math.sqrt(1 - y * y), y, Math.sin(a) * Math.sqrt(1 - y * y));
+    dummy.position.copy(dir).multiplyScalar(0.77);
+    dummy.quaternion.setFromUnitVectors(up, dir);
+    dummy.updateMatrix();
+    mesh.setMatrixAt(n, dummy.matrix);
+  };
+  const spikes = new THREE.InstancedMesh(spikeGeo, steelMat, 26);
+  for (let n = 0; n < 26; n++) stud(spikes, n, 0.86 - n / 25 * 1.5, n * 2.39996);
+  const barnacles = new THREE.InstancedMesh(barnacleGeo, barnacleMat, 45);
+  for (let n = 0; n < 45; n++) {
+    dummy.scale.setScalar(0.6 + Math.random());
+    stud(barnacles, n, -0.32 + Math.random() * 0.3, Math.random() * 7);
+  }
+  const ring = new THREE.Mesh(ringGeo, steelMat);
+  ring.position.y = 0.88;
+  group.add(new THREE.Mesh(floatGeo, floatMat), new THREE.Mesh(seamGeo, steelMat), spikes, barnacles, ring);
+  group.userData.phase = Math.random() * 7;
+  return group;
+}
+
+const obstacles = Array.from({ length: CFG.obstacleCount }, () => {
+  const mesh = makeObstacle();
+  scene.add(mesh);
+  return mesh;
+});
+
+function placeObstacle(o, distance) {
+  o.position.x = player.x + Math.tan(player.yaw) * distance + (Math.random() - 0.5) * 70;
+  o.position.z = player.z - distance;
+}
+
+function updateObstacles(t) {
+  for (const o of obstacles) {
+    if (o.position.z > player.z + 15) placeObstacle(o, 110 + Math.random() * 40);
+    const surface = waveHeight(o.position.x, o.position.z, t);
+    o.position.y = surface + 0.25;
+    o.rotation.set(0.16 * Math.sin(t * 1.3 + o.userData.phase), o.userData.phase, 0.16 * Math.sin(t * 1.1 + o.userData.phase * 2));
+    // Grow in at the spawn distance so buoys don't pop into view.
+    o.scale.setScalar(1 - THREE.MathUtils.smoothstep(player.z - o.position.z, 90, 115) * 0.999);
+    const near = Math.hypot(o.position.x - player.x, o.position.z - player.z) < CFG.hitRadius;
+    if (state === 'playing' && near && player.y - surface < CFG.hitHeight) wipeOut();
+  }
+}
+
+// ---------- 10. Third-person camera ----------
+const camTarget = new THREE.Vector3();
+function updateCamera(dt, t, snap = false) {
+  const yaw = player.yaw * 0.6; // Lag behind the turn so carving is visible.
+  camTarget.set(player.x - Math.sin(yaw) * 6.5, player.y + 3.2, player.z + Math.cos(yaw) * 6.5);
+  camTarget.y = Math.max(camTarget.y, waveHeight(camTarget.x, camTarget.z, t) + 1.5);
+  camera.position.lerp(camTarget, snap ? 1 : 1 - Math.exp(-6 * dt));
+  camera.lookAt(player.x + Math.sin(yaw) * 6, player.y + 1, player.z - Math.cos(yaw) * 6);
+}
+
+// ---------- 11. Input ----------
+const keys = new Set();
+addEventListener('keydown', (e) => {
+  if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
+  if (e.code === 'Enter' && state !== 'playing') start();
+  keys.add(e.code);
+});
+addEventListener('keyup', (e) => keys.delete(e.code));
+addEventListener('blur', () => keys.clear());
+
+// ---------- 12. Game state ----------
+const hud = document.getElementById('hud');
+const message = document.getElementById('message');
+let state = 'menu'; // menu | playing | over
+let time = 0;
+
+function reset() {
+  swellOffset = 10 + SWELL.speed * time; // start 10 m ahead of a crest
+  Object.assign(player, { x: 0, z: 0, y: waveHeight(0, 0, time), yaw: 0, speed: CFG.cruiseSpeed, steer: 0, vy: 0, grounded: true });
+  surfer.position.set(player.x, player.y, player.z);
+  surfer.rotation.set(0, 0, 0);
+  obstacles.forEach((o, i) => placeObstacle(o, 40 + i * 8));
+  sprayLife.fill(0);
+  pose.flip = 1;
+  pose.capsize = 0;
+  updateCamera(0, time, true);
+}
+
+function start() {
+  reset();
+  state = 'playing';
+  message.textContent = '';
+}
+
+function wipeOut() {
+  state = 'over';
+  message.textContent = `Wipeout! ${Math.floor(-player.z)} m\nPress Enter to retry`;
+}
+
+// ---------- 13. Main loop ----------
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(Math.max(now - last, 0) / 1000, 0.05);
+  last = now;
+  time += dt;
+
+  if (state === 'playing') {
+    updatePlayer(dt, time);
+  } else {
+    player.y = waveHeight(player.x, player.z, time);
+    surfer.position.y = player.y;
+  }
+  updateTurtle(dt);
+  updateObstacles(time);
+  updateSpray(dt, time);
+  updateWater(time);
+  updateCamera(dt, time);
+  hud.textContent = `${Math.floor(-player.z)} m   ${Math.round(player.speed)} m/s`;
+  render();
+}
+
+reset();
+message.textContent = 'A/D or arrows to steer, Space to jump\nPress Enter to start';
+renderer.setAnimationLoop(frame);
+
+// ---------- 14. Next steps ----------
+// TODO: overhanging barrel   TODO: tricks and combo scoring
+// TODO: wake trail behind board  TODO: whitewater that knocks you
+// TODO: sound                    TODO: touch / gamepad controls
+</script>
+</body>
+</html>
