@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Surf</title>
+<title>Honu Break</title>
 <style>
   body { margin: 0; overflow: hidden; font-family: system-ui, sans-serif; color: #fff; }
   #hud { position: fixed; top: 16px; left: 16px; font-size: 20px; }
@@ -26,13 +26,17 @@ const CFG = {
   slopeAccel: 30, drag: 0.5,
   turnRate: 1.6, maxYaw: 1.1,
   jumpSpeed: 9, gravity: 20,
-  waterRadius: 900, waterHorizon: 2600, waterSegments: 320,
+  waterRadius: 900, waterHorizon: 2600, waterSegments: 240,
+  maxPixelRatio: 1.5, // Retina screens are 2, but the difference is not worth the cost here
   obstacleCount: 14, hitRadius: 1.4, hitHeight: 1.6,
 };
 
 // ---------- 2. Scene ----------
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const renderer = new THREE.WebGLRenderer({
+  // The canvas only ever receives one full-screen quad; the 3D passes have their own buffers.
+  antialias: false, depth: false, stencil: false, powerPreference: 'high-performance',
+});
+renderer.setPixelRatio(Math.min(devicePixelRatio, CFG.maxPixelRatio));
 renderer.autoClear = false; // render() layers several passes
 renderer.toneMapping = THREE.NeutralToneMapping;
 document.body.prepend(renderer.domElement);
@@ -51,13 +55,20 @@ const camera = new THREE.PerspectiveCamera(65, 1, 0.3, 5000);
 const backdropCamera = camera.clone();
 backdropCamera.position.set(0, 6, 0);
 
-const sceneTarget = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
+const sceneTarget = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 2 });
 const rayTarget = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
+const pointScale = { value: 1 }; // keeps particles the same size at any resolution
+let renderScale = 1; // lowered automatically on slow machines, see section 13
+
+function sizeTargets() {
+  const size = renderer.getDrawingBufferSize(new THREE.Vector2()).multiplyScalar(renderScale).round();
+  sceneTarget.setSize(size.x, size.y);
+  rayTarget.setSize(Math.ceil(size.x / 4), Math.ceil(size.y / 4));
+  pointScale.value = size.y / 700;
+}
 function resize() {
   renderer.setSize(innerWidth, innerHeight);
-  const size = renderer.getDrawingBufferSize(new THREE.Vector2());
-  sceneTarget.setSize(size.x, size.y);
-  rayTarget.setSize(Math.ceil(size.x / 3), Math.ceil(size.y / 3));
+  sizeTargets();
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
 }
@@ -107,18 +118,36 @@ function waveHeight(x, z, t) {
   return h;
 }
 
-const NOISE_GLSL = /* glsl */`
-  float hash(vec2 p) {
-    vec3 q = fract(vec3(mod(p, 256.0).xyx) * 0.1031);
-    q += dot(q, q.yzx + 33.33);
-    return fract((q.x + q.y) * q.z);
+// Random numbers for the shaders, looked up instead of computed. Each texel holds
+// the values at a grid cell's four corners.
+const noiseUniform = { value: null };
+{
+  const N = 256, grid = new Float64Array(N * N), data = new Uint8Array(N * N * 4), fract = (v) => v - Math.floor(v);
+  for (let y = 0; y < N; y++) {
+    for (let x = 0; x < N; x++) {
+      const a = fract(x * 0.1031), b = fract(y * 0.1031);
+      const d = a * (b + 33.33) + b * (a + 33.33) + a * (a + 33.33);
+      grid[y * N + x] = fract((a + b + 2 * d) * (a + d));
+    }
   }
+  const at = (x, y) => Math.round(grid[(y % N) * N + (x % N)] * 255);
+  for (let y = 0, o = 0; y < N; y++) {
+    for (let x = 0; x < N; x++, o += 4) data.set([at(x, y), at(x + 1, y), at(x, y + 1), at(x + 1, y + 1)], o);
+  }
+  noiseUniform.value = new THREE.DataTexture(data, N, N);
+  noiseUniform.value.wrapS = noiseUniform.value.wrapT = THREE.RepeatWrapping;
+  noiseUniform.value.needsUpdate = true;
+}
+
+const NOISE_GLSL = /* glsl */`
+  uniform sampler2D uNoise;
   // Value noise: x = value, yz = gradient.
   vec3 noise(vec2 p) {
     vec2 i = floor(p), f = fract(p);
     vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     vec2 du = 30.0 * f * f * (f * (f - 2.0) + 1.0);
-    float a = hash(i), b = hash(i + vec2(1, 0)), c = hash(i + vec2(0, 1)), d = hash(i + vec2(1, 1));
+    vec4 corners = texture2D(uNoise, (i + 0.5) / 256.0); // all four corners in one read
+    float a = corners.x, b = corners.y, c = corners.z, d = corners.w;
     float e = a - b - c + d;
     return vec3(a + (b - a) * u.x + (c - a) * u.y + e * u.x * u.y,
                 du * (vec2(b - a, c - a) + e * u.yx));
@@ -162,10 +191,14 @@ const SKY_GLSL = /* glsl */`
 `;
 const skyUniforms = { uSunDir: { value: sunDir } };
 
+// Clouds are painted into this panorama a thin strip per frame (section 7), not per pixel per frame.
+// Red = shading, green = cumulus cover, blue = cirrus.
+const cloudTarget = new THREE.WebGLRenderTarget(4096, 768, { depthBuffer: false, wrapS: THREE.RepeatWrapping });
+
 const sky = new THREE.Mesh(new THREE.SphereGeometry(1000, 32, 24), new THREE.ShaderMaterial({
   side: THREE.BackSide,
   depthWrite: false,
-  uniforms: { ...skyUniforms, uTime: { value: 0 } },
+  uniforms: { ...skyUniforms, uClouds: { value: cloudTarget.texture } },
   vertexShader: /* glsl */`
     varying vec3 vDir;
     void main() {
@@ -175,36 +208,21 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(1000, 32, 24), new THREE.Sha
   `,
   fragmentShader: /* glsl */`
     ${SKY_GLSL}
-    ${NOISE_GLSL}
-    uniform float uTime;
+    uniform sampler2D uClouds;
     varying vec3 vDir;
-    float cloud(vec2 p) {
-      float sum = 0.0, weight = 0.5;
-      for (int i = 0; i < 6; i++) {
-        sum += weight * noise(p).x;
-        p = mat2(2.0, 1.0, -1.0, 2.0) * p * 0.9 + 3.7;
-        weight *= 0.5;
-      }
-      return sum;
-    }
     void main() {
       vec3 d = normalize(vDir);
       float toSun = max(dot(d, uSunDir), 0.0);
       float disc = smoothstep(0.9962, 0.9970, toSun);
       vec3 color = mix(skyColor(d), mix(vec3(2.2, 1.7, 0.25), vec3(4.5, 4.0, 1.1), smoothstep(0.9966, 0.9998, toSun)), disc);
       float blocked = 0.0;
-      // Trade-wind cumulus: denser toward the sun means the underside is in shade.
       if (d.y > 0.005) {
-        vec2 q = d.xz / (d.y + 0.12) * 1.5 + vec2(uTime * 0.006, 0.0) + 40.0;
-        float density = cloud(q);
-        float shade = clamp((cloud(q + normalize(uSunDir.xz) * 0.14) - density) * 3.5 + 0.35, 0.0, 1.0);
+        vec3 clouds = texture2D(uClouds, vec2(atan(d.x, -d.z) / 6.2831853, sqrt(asin(d.y) / 1.5707963))).rgb;
+        float shade = clouds.r, cover = clouds.g, wisps = clouds.b;
         vec3 lit = mix(mix(vec3(1.0, 0.86, 0.76), vec3(1.25, 0.86, 0.45), pow(toSun, 4.0)), vec3(0.46, 0.42, 0.60), shade);
-        float cover = smoothstep(0.52, 0.68, density) * smoothstep(0.01, 0.12, d.y);
-        // High wispy cirrus, then the cumulus with a burning rim near the sun.
-        float wisps = smoothstep(0.5, 0.85, cloud(q * vec2(0.35, 1.3) + 90.0)) * smoothstep(0.05, 0.3, d.y);
         color = mix(color, vec3(1.0, 0.72, 0.62), wisps * 0.5);
         color = mix(color, lit, cover * 0.92);
-        color += vec3(1.6, 0.9, 0.3) * cover * (1.0 - cover) * 2.0 * pow(toSun, 8.0);
+        color += vec3(1.6, 0.9, 0.3) * cover * (1.0 - cover) * 2.0 * pow(toSun, 8.0); // burning rim
         blocked = cover;
       }
       gl_FragColor = vec4(color, blocked); // alpha = how much sunlight is blocked, for the god rays
@@ -226,6 +244,7 @@ const waterGeo = new THREE.PlaneGeometry(2, 2, CFG.waterSegments, CFG.waterSegme
 const waterUniforms = {
   ...skyUniforms,
   uWaves: { value: WAVES.map((w) => new THREE.Vector4(w.kx, w.kz, w.amp, 0)) }, // w = phase
+  uNoise: noiseUniform,
   uSwell: { value: new THREE.Vector3() },
   uOrigin: { value: new THREE.Vector2() },
   uTime: { value: 0 },
@@ -288,7 +307,7 @@ const water = new THREE.Mesh(waterGeo, new THREE.ShaderMaterial({
       float scale = 0.5, strength = 0.13;
       for (int i = 0; i < 5; i++) {
         float fade = 1.0 - smoothstep(0.2, 0.7, footprint * scale);
-        slope += noise(p * scale - drift * uTime * sqrt(scale)).yz * strength * fade;
+        if (fade > 0.0) slope += noise(p * scale - drift * uTime * sqrt(scale)).yz * strength * fade;
         drift = vec2(-drift.y, drift.x) * 0.9 + vec2(0.3, 0.5);
         scale *= 2.0;
         strength *= 0.8;
@@ -321,18 +340,7 @@ const water = new THREE.Mesh(waterGeo, new THREE.ShaderMaterial({
       float gloss = mix(500.0, 90.0, smoothstep(5.0, 150.0, dist));
       color += vec3(1.0, 0.72, 0.34) * pow(max(dot(R, uSunDir), 0.0), gloss) * gloss * 0.012;
 
-      // Foam on the crests: web-like strands from ridged noise. The integer matrix
-      // rotates each octave (hiding the grid) while keeping the noise tileable.
-      vec2 q = p * 0.5 + slope * 0.5;
-      q += (vec2(noise(q).x, noise(q + 31.0).x) - 0.5) * 1.2;
-      float strands = 0.0, weight = 0.5;
-      for (int i = 0; i < 4; i++) {
-        float fade = 1.0 - smoothstep(0.3, 0.9, footprint * 0.5 * pow(2.236, float(i)));
-        float ridge = 1.0 - abs(noise(q + uTime * 0.08).x * 2.0 - 1.0);
-        strands += weight * mix(0.6, ridge * ridge, fade);
-        q = mat2(2.0, 1.0, -1.0, 2.0) * q;
-        weight *= 0.55;
-      }
+      // Where there is foam: crests of the chop, and the breaking surf.
       float cover = smoothstep(0.62, 1.15, crest + (noise(p * 0.125 + 7.0).x - 0.5) * 0.7);
       // Surf: a feathering lip, whitewater tumbling down breaking sections, lace left behind.
       float ragged = noise(p * 0.25 + 3.0).x - 0.5;
@@ -342,8 +350,22 @@ const water = new THREE.Mesh(waterGeo, new THREE.ShaderMaterial({
       float trail = smoothstep(-45.0, -4.0, u) * (1.0 - smoothstep(-2.0, 1.0, u)) * (0.3 + 0.4 * section);
       cover = max(cover * 0.7, max(max(lip * 0.9, spill * 1.45), trail));
       cover *= 1.0 - smoothstep(300.0, 900.0, dist);
-      float foam = smoothstep(0.75 - cover * 0.5, 1.05 - cover * 0.4, strands) * smoothstep(0.0, 0.25, cover);
-      color = mix(color, mix(vec3(0.50, 0.74, 0.80), vec3(0.95, 0.97, 0.96), smoothstep(0.3, 0.8, strands)), foam * 0.92);
+      if (cover > 0.005) {
+        // Web-like strands from ridged noise. The integer matrix
+        // rotates each octave (hiding the grid) while keeping the noise tileable.
+        vec2 q = p * 0.5 + slope * 0.5;
+        q += (vec2(noise(q).x, noise(q + 31.0).x) - 0.5) * 1.2;
+        float strands = 0.0, weight = 0.5;
+        for (int i = 0; i < 4; i++) {
+          float fade = 1.0 - smoothstep(0.3, 0.9, footprint * 0.5 * pow(2.236, float(i)));
+          float ridge = 1.0 - abs(noise(q + uTime * 0.08).x * 2.0 - 1.0);
+          strands += weight * mix(0.6, ridge * ridge, fade);
+          q = mat2(2.0, 1.0, -1.0, 2.0) * q;
+          weight *= 0.55;
+        }
+        float foam = smoothstep(0.75 - cover * 0.5, 1.05 - cover * 0.4, strands) * smoothstep(0.0, 0.25, cover);
+        color = mix(color, mix(vec3(0.50, 0.74, 0.80), vec3(0.95, 0.97, 0.96), smoothstep(0.3, 0.8, strands)), foam * 0.92);
+      }
 
       color = mix(color, skyColor(normalize(vec3(-V.x, 0.0, -V.z))), 0.22 * smoothstep(150.0, 2200.0, dist));
       gl_FragColor = vec4(color, 1.0);
@@ -368,7 +390,6 @@ function updateWater(t) {
     (along * 2 * Math.PI / SWELL.section) % (2 * Math.PI),
     along % 256,
   );
-  sky.material.uniforms.uTime.value = t;
   waterUniforms.uTime.value = t;
 }
 
@@ -405,7 +426,7 @@ function islandHeight(def, x, z) {
 }
 
 function buildIsland(def) {
-  const geo = new THREE.PlaneGeometry(2, 2, 80, 80).rotateX(-Math.PI / 2);
+  const geo = new THREE.PlaneGeometry(2, 2, 60, 60).rotateX(-Math.PI / 2);
   const p = geo.attributes.position, colors = [], c = new THREE.Color();
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), z = p.getZ(i);
@@ -538,16 +559,18 @@ const sprayGeo = new THREE.BufferGeometry();
 sprayGeo.setAttribute('position', new THREE.BufferAttribute(sprayPos, 3));
 sprayGeo.setAttribute('life', new THREE.BufferAttribute(sprayLife, 1));
 const spray = new THREE.Points(sprayGeo, new THREE.ShaderMaterial({
+  uniforms: { uPointScale: pointScale },
   transparent: true,
   depthWrite: false,
   vertexShader: /* glsl */`
+    uniform float uPointScale;
     attribute float life;
     varying float vLife;
     void main() {
       vLife = life;
       vec4 mv = viewMatrix * vec4(position, 1.0);
       gl_Position = projectionMatrix * mv;
-      gl_PointSize = life > 0.0 ? clamp((1.3 - life) * 420.0 / -mv.z, 1.0, 60.0) : 0.0;
+      gl_PointSize = life > 0.0 ? clamp((1.3 - life) * 420.0 / -mv.z, 1.0, 60.0) * uPointScale : 0.0;
     }
   `,
   fragmentShader: /* glsl */`
@@ -613,9 +636,9 @@ const motes = new THREE.Points(moteGeo, new THREE.ShaderMaterial({
   transparent: true,
   depthWrite: false,
   blending: THREE.AdditiveBlending,
-  uniforms: { ...skyUniforms, uTime: waterUniforms.uTime },
+  uniforms: { ...skyUniforms, uTime: waterUniforms.uTime, uPointScale: pointScale },
   vertexShader: /* glsl */`
-    uniform float uTime;
+    uniform float uTime, uPointScale;
     uniform vec3 uSunDir;
     varying float vGlow;
     void main() {
@@ -628,7 +651,7 @@ const motes = new THREE.Points(moteGeo, new THREE.ShaderMaterial({
       vGlow = twinkle * (0.5 + 0.9 * pow(towardSun, 3.0)) * smoothstep(1.5, 4.0, dist) * (1.0 - smoothstep(13.0, 18.0, dist));
       vec4 mv = viewMatrix * vec4(p + cameraPosition, 1.0);
       gl_Position = projectionMatrix * mv;
-      gl_PointSize = clamp(130.0 / -mv.z, 4.0, 26.0);
+      gl_PointSize = clamp(130.0 / -mv.z, 4.0, 26.0) * uPointScale;
     }
   `,
   fragmentShader: /* glsl */`
@@ -662,6 +685,7 @@ const rayUniforms = {
   uAspect: { value: 1 },
   uStrength: { value: 0 },
   uTime: waterUniforms.uTime,
+  uNoise: noiseUniform,
 };
 const rayPass = fullscreenPass(rayUniforms, /* glsl */`
   ${NOISE_GLSL}
@@ -670,7 +694,7 @@ const rayPass = fullscreenPass(rayUniforms, /* glsl */`
   uniform float uAspect, uTime;
   varying vec2 vUv;
   void main() {
-    const int STEPS = 48;
+    const int STEPS = 28;
     vec2 stride = (uSun - vUv) * 0.95 / float(STEPS);
     float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
     vec2 uv = vUv + stride * jitter;
@@ -696,13 +720,52 @@ const finalPass = fullscreenPass(rayUniforms, /* glsl */`
   varying vec2 vUv;
   void main() {
     float rays = 0.0; // short blur along the beam hides the sampling grain
-    for (int i = 0; i < 8; i++) rays += texture2D(uRays, vUv + (uSun - vUv) * float(i) * 0.003).r / 8.0;
+    if (uStrength > 0.0) {
+      for (int i = 0; i < 4; i++) rays += texture2D(uRays, vUv + (uSun - vUv) * float(i) * 0.008).r / 4.0;
+    }
     vec3 color = texture2D(uScene, vUv).rgb + vec3(1.0, 0.58, 0.16) * rays * uStrength;
     gl_FragColor = vec4(color, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
 `);
+
+const cloudPass = fullscreenPass({ uNoise: noiseUniform, uTime: waterUniforms.uTime, uSunDir: { value: sunDir } }, /* glsl */`
+  ${NOISE_GLSL}
+  uniform float uTime;
+  uniform vec3 uSunDir;
+  varying vec2 vUv;
+  float cloud(vec2 p) {
+    float sum = 0.0, weight = 0.5;
+    for (int i = 0; i < 6; i++) {
+      sum += weight * noise(p).x;
+      p = mat2(2.0, 1.0, -1.0, 2.0) * p * 0.9 + 3.7;
+      weight *= 0.5;
+    }
+    return sum;
+  }
+  void main() {
+    float around = vUv.x * 6.2831853, up = vUv.y * vUv.y * 1.5707963;
+    vec3 d = vec3(sin(around) * cos(up), sin(up), -cos(around) * cos(up));
+    // Trade-wind cumulus: denser toward the sun means the underside is in shade.
+    vec2 q = d.xz / (d.y + 0.12) * 1.5 + vec2(uTime * 0.006, 0.0) + 40.0;
+    float density = cloud(q);
+    float shade = clamp((cloud(q + normalize(uSunDir.xz) * 0.14) - density) * 3.5 + 0.35, 0.0, 1.0);
+    float cover = smoothstep(0.52, 0.68, density) * smoothstep(0.01, 0.12, d.y);
+    float wisps = smoothstep(0.5, 0.85, cloud(q * vec2(0.35, 1.3) + 90.0)) * smoothstep(0.05, 0.3, d.y); // high cirrus
+    gl_FragColor = vec4(shade, cover, wisps, 1.0);
+  }
+`);
+const CLOUD_STRIPS = 64;
+let cloudStrip = -1; // -1 = paint the whole sky once, then refresh it strip by strip
+function updateClouds() {
+  const { width, height } = cloudTarget, w = width / CLOUD_STRIPS;
+  cloudTarget.scissorTest = cloudStrip >= 0;
+  cloudTarget.scissor.set(Math.max(cloudStrip, 0) * w, 0, w, height);
+  cloudStrip = (cloudStrip + 1) % CLOUD_STRIPS;
+  renderer.setRenderTarget(cloudTarget);
+  renderer.render(cloudPass, camera);
+}
 
 const sunPoint = new THREE.Vector3(), viewDir = new THREE.Vector3();
 function render() {
@@ -716,13 +779,16 @@ function render() {
   rayUniforms.uAspect.value = camera.aspect;
   rayUniforms.uStrength.value = 0.85 * THREE.MathUtils.smoothstep(backdropCamera.getWorldDirection(viewDir).dot(sunDir), 0.2, 0.6);
 
+  updateClouds();
   renderer.setRenderTarget(sceneTarget);
   renderer.clear();
   renderer.render(backdrop, backdropCamera);
   renderer.clearDepth();
   renderer.render(scene, camera);
-  renderer.setRenderTarget(rayTarget);
-  renderer.render(rayPass, camera);
+  if (rayUniforms.uStrength.value > 0) {
+    renderer.setRenderTarget(rayTarget);
+    renderer.render(rayPass, camera);
+  }
   renderer.setRenderTarget(null);
   renderer.render(finalPass, camera);
 }
@@ -997,7 +1063,7 @@ const paintMap = cellTexture(256, [[0, 0]], true, (e, d, cell, dx, dy, x, y) => 
 const floatMat = new THREE.MeshStandardMaterial({ ...paintMap, bumpScale: 3, roughness: 0.55, metalness: 0.15 });
 const steelMat = new THREE.MeshStandardMaterial({ color: 0x6d625a, roughness: 0.4, metalness: 0.55 });
 const barnacleMat = new THREE.MeshStandardMaterial({ color: 0xd9d2bd, roughness: 1 });
-const floatGeo = new THREE.SphereGeometry(0.78, 40, 28);
+const floatGeo = new THREE.SphereGeometry(0.78, 28, 18);
 const seamGeo = new THREE.TorusGeometry(0.785, 0.035, 8, 48).rotateX(Math.PI / 2);
 const ringGeo = new THREE.TorusGeometry(0.14, 0.03, 8, 20);
 // Spike: flared collar, straight shank, sharp tip.
@@ -1066,6 +1132,7 @@ const keys = new Set();
 addEventListener('keydown', (e) => {
   if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
   if (e.code === 'Enter' && state !== 'playing') start();
+  if (e.code === 'KeyF' && !e.repeat) showStats = !showStats;
   keys.add(e.code);
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
@@ -1100,10 +1167,49 @@ function wipeOut() {
   message.textContent = `Wipeout! ${Math.floor(-player.z)} m\nPress Enter to retry`;
 }
 
-// ---------- 13. Main loop ----------
+// ---------- 13. Automatic quality ----------
+// Watches the frame rate and renders at a lower resolution when it falls behind.
+const SCALES = [1, 0.85, 0.72, 0.6, 0.5, 0.42];
+const quality = { level: 0, best: 0, frames: 0, elapsed: 0, good: 0, raised: false, before: 0, locked: false, fps: 0 };
+let showStats = false;
+
+function setQuality(level) {
+  quality.level = level;
+  quality.good = 0;
+  renderScale = SCALES[level];
+  sizeTargets();
+}
+
+function updateQuality(ms) {
+  if (ms > 1000) { quality.frames = quality.elapsed = 0; return; } // tab was in the background
+  quality.elapsed += ms;
+  if (++quality.frames < 45 && quality.elapsed < 1500) return;
+  const average = quality.elapsed / quality.frames;
+  quality.frames = quality.elapsed = 0;
+  quality.fps = 1000 / average;
+  if (quality.locked) return;
+  if (average > 19) {
+    if (quality.level === 0) quality.before = average;
+    if (quality.level < SCALES.length - 1) {
+      if (quality.raised) quality.best = quality.level + 1; // tried this one twice: too slow
+      quality.raised = false;
+      setQuality(quality.level + 1);
+    } else if (average > quality.before * 0.92) {
+      // Fewer pixels didn't help, so something else sets the pace (such as Low Power Mode's 30 fps cap).
+      quality.locked = true;
+      setQuality(1);
+    }
+  } else if (++quality.good > 12 && quality.level > quality.best) {
+    quality.raised = true;
+    setQuality(quality.level - 1); // steady for ~10 s: try one step sharper
+  }
+}
+
+// ---------- 14. Main loop ----------
 let last = performance.now();
 function frame(now) {
   const dt = Math.min(Math.max(now - last, 0) / 1000, 0.05);
+  updateQuality(now - last);
   last = now;
   time += dt;
 
@@ -1118,15 +1224,15 @@ function frame(now) {
   updateSpray(dt, time);
   updateWater(time);
   updateCamera(dt, time);
-  hud.textContent = `${Math.floor(-player.z)} m   ${Math.round(player.speed)} m/s`;
+  hud.textContent = `${Math.floor(-player.z)} m   ${Math.round(player.speed)} m/s${showStats ? `   ${Math.round(quality.fps)} fps at ${Math.round(renderScale * 100)}%` : ''}`;
   render();
 }
 
 reset();
-message.textContent = 'A/D or arrows to steer, Space to jump\nPress Enter to start';
+message.textContent = 'HONU BREAK\n\nA/D or arrows to steer, Space to flip\nPress Enter to start';
 renderer.setAnimationLoop(frame);
 
-// ---------- 14. Next steps ----------
+// ---------- 15. Next steps ----------
 // TODO: overhanging barrel   TODO: tricks and combo scoring
 // TODO: wake trail behind board  TODO: whitewater that knocks you
 // TODO: sound                    TODO: touch / gamepad controls
